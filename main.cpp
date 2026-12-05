@@ -110,7 +110,7 @@ const int8_t g_settings_visibility_pce[MOPT_COUNT] = {
     [MOPT_FONT_COLOR]               = 1,                  // Font Color
     [MOPT_FONT_BACK_COLOR]          = 1,                  // Font Back Color
     [MOPT_FRUITJAM_VUMETER]         = ENABLE_VU_METER,    // VU Meter
-    [MOPT_FRUITJAM_VOLUME_CONTROL]  = (HW_CONFIG == 8),   // Fruit Jam Volume Control
+    [MOPT_FRUITJAM_VOLUME_CONTROL]  = (HW_CONFIG == 8 || HW_CONFIG == 19), // Fruit Jam Volume Control
     [MOPT_DMG_PALETTE]              = 0,                  // DMG Palette (not applicable for PCE)
     [MOPT_BORDER_MODE]              = 0,                  // Border Mode (Super Gameboy style borders not applicable for PCE)
     [MOPT_RAPID_FIRE_ON_A]          = 0,                  // Rapid Fire on A
@@ -493,12 +493,10 @@ extern "C" uint8_t *__not_in_flash_func(osd_gfx_framebuffer)(int width, int heig
     current_y_offset = (240 - current_screen_h) / 2;
 
 #if HSTX
-    static int last_w = -1;
-    if (current_screen_w != last_w)
-    {
-        hstx_setAspectRatio87((scaleMode8_7_ && current_screen_w <= 256) ? 1 : 0);
-        last_w = current_screen_w;
-    }
+    // Set on every call, not only when the width changes: the menus and SELECT+UP/DOWN set the
+    // 8:7 switch from the screen mode alone, and a picture wider than 256 pixels must stay 1:1.
+    // Both back-ends only store the value.
+    hstx_setAspectRatio87((scaleMode8_7_ && current_screen_w <= 256) ? 1 : 0);
 #endif
 
     return pce_line_buffer - osd_gfx_render_line * XBUF_WIDTH;
@@ -552,7 +550,7 @@ static inline int ProcessAfterFrameIsRendered()
             int nchars = 0;
             fpsString[nchars++] = '0' + (fps / 10);
             fpsString[nchars++] = '0' + (fps % 10);
-#if HSTX
+#if FRENS_HDMI
             // Append the HSTX auto-resync count so display glitches are visible.
             fpsString[nchars++] = ' ';
             fpsString[nchars++] = 'R';
@@ -781,13 +779,17 @@ void readInputAndMapToPCE(DWORD *pdwPad1, DWORD *pdwPad2, DWORD *pdwSystem, bool
             {
 #if EXT_AUDIO_IS_ENABLED && !HSTX
                 settings.flags.useExtAudio = !settings.flags.useExtAudio;
-#else
+#elif !FRENS_LCD
                 settings.flags.useExtAudio = 0;
 #endif
+                // On the LCD (FRENS_LCD) sound always goes to the DAC: there is no HDMI audio to
+                // switch to.
             }
             else if (pushed & JOY_UP)
             {
-#if !HSTX
+                // On the LCD (FRENS_LCD) this steps through the views of Screen Mode; it has no
+                // scanlines.
+#if !HSTX || FRENS_LCD
                 scaleMode8_7_ = Frens::screenMode(-1);
 #else
                 Frens::toggleScanLines();
@@ -795,7 +797,7 @@ void readInputAndMapToPCE(DWORD *pdwPad1, DWORD *pdwPad2, DWORD *pdwSystem, bool
             }
             else if (pushed & JOY_DOWN)
             {
-#if !HSTX
+#if !HSTX || FRENS_LCD
                 scaleMode8_7_ = Frens::screenMode(+1);
 #else
                 Frens::toggleScanLines();
@@ -835,14 +837,14 @@ void readInputAndMapToPCE(DWORD *pdwPad1, DWORD *pdwPad2, DWORD *pdwSystem, bool
             }
             else if (pushed & JOY_LEFT)
             {
-#if HW_CONFIG == 8
+#if HW_CONFIG == 8 || HW_CONFIG == 19
                 settings.fruitjamVolumeLevel = std::max(-63, settings.fruitjamVolumeLevel - 1);
                 EXT_AUDIO_SETVOLUME(settings.fruitjamVolumeLevel);
 #endif
             }
             else if (pushed & JOY_RIGHT)
             {
-#if HW_CONFIG == 8
+#if HW_CONFIG == 8 || HW_CONFIG == 19
                 settings.fruitjamVolumeLevel = std::min(23, settings.fruitjamVolumeLevel + 1);
                 EXT_AUDIO_SETVOLUME(settings.fruitjamVolumeLevel);
 #endif

@@ -84,6 +84,8 @@ The [Pico Computer 3](https://github.com/UKTailwind/Pico-Computer-3) is supporte
 
 The [PCB for the Waveshare RP2350-PiZero](https://github.com/PicoPlus-devel/pico-infonesPlus#pcb-with-waveshare-rp2350-pizero), designed by Liu Szuping ([szuping](https://github.com/szuping)), is supported as well. Video goes through the HDMI port of the PCB, and sound through HDMI, or through the audio jack with *External Audio* in the settings menu. Up to two NES or SNES controllers connect to the controller ports of the PCB, or Bluetooth controllers through an ESP32 module running [BlueRetro](https://github.com/darthcloud/blueretro) in its socket. PSRAM is optional and has to be soldered onto the RP2350-PiZero. With *Overclock* on, some TVs and monitors lose the picture for a few seconds at a time during CD-ROM² games, while others show it without interruption; this is a limitation of the RP2350-PiZero at 384 MHz. At the default 252 MHz, and with HuCard games, this does not occur. The PCB design is not yet available.
 
+The Adafruit Fruit Jam can also be used with the [Fruit Jam Touch Deck 2.8"](https://www.adafruit.com/product/6562) display instead of a monitor; see [Fruit Jam Touch Deck](#fruit-jam-touch-deck).
+
 A board and its breakouts can also be built into a finished little console on one of the [custom PCBs](#custom-pcbs).
 
 ***
@@ -174,6 +176,18 @@ The parts list, build instructions and case are in the [Instructables guide, ste
 
 ***
 
+## Fruit Jam Touch Deck
+
+The [Adafruit Fruit Jam Touch Deck 2.8"](https://www.adafruit.com/product/6562) is a 320x240 display that plugs onto the Fruit Jam and is used instead of a monitor. There is no HDMI output. Flash `picopcePlus_AdafruitFruitJamTouchDeck_arm_piousb.uf2` instead of the Fruit Jam binary.
+
+- **Screen Mode** in the settings menu offers three views: **Original** shows the game at its original size, **8:7** widens a 256-pixel-wide picture to 288 pixels, as the 8:7 modes do on HDMI, and **Full width** stretches it across the whole display. SELECT + UP/DOWN cycles the same views. Games that use a resolution wider than 256 pixels are always shown at their original size. There are no scanlines.
+- The Fruit Jam has PSRAM, so SuperGrafx and CD-ROM² games are supported as on the Fruit Jam with HDMI, including the switch to 384 MHz for SuperGrafx games and the **Overclock** setting.
+- Scanline Type, Display Mode, External Audio and Overscan fix in menu are not offered: the display has no scanlines and no overscan, and sound always comes from the speaker or the headphone jack of the Fruit Jam. The framerate overlay shows no video resync count.
+- The touch screen and the buttons of the Touch Deck are not used.
+- The USB-C port of the Fruit Jam appears on a computer as a serial port that carries the emulator's log messages, and in [USB drive mode](#usb-drive-mode) also as a drive.
+
+***
+
 ## CD-ROM² BIOS
 
 CD-ROM² games require a System Card BIOS to boot. The BIOS file must be supplied by the user; it is not distributed with the emulator.
@@ -256,7 +270,7 @@ the order they appear on screen.
 | Reset game | Reset the running game. In-game only. |
 | Return to boot loader | Go back to the emulator picker. Only present in [pico-bootLoader](https://github.com/PicoPlus-devel/pico-bootLoader) builds. |
 | Save/Load State | Save or load the game state in one of five slots or the quick save slot, and switch automatic saving on exit and loading on start on or off. In-game only. |
-| Screen Mode | Cycle the screen modes: 1:1 or 8:7 pixel aspect ratio, each with or without scanlines. On HSTX boards, games that use a resolution wider than 256 pixels are always shown 1:1. |
+| Screen Mode | Cycle the screen modes: 1:1 or 8:7 pixel aspect ratio, each with or without scanlines. On HSTX boards, games that use a resolution wider than 256 pixels are always shown 1:1. On the [Fruit Jam Touch Deck](#fruit-jam-touch-deck) the views Original, 8:7 and Full width are offered instead. |
 | Scanline Type | Simple or LCD style scanlines. HSTX boards only. |
 | Framerate Overlay | Show the frames per second on screen. On HSTX boards the number of video resyncs is shown next to it. |
 | Display Mode | HDMI or DVI output. HSTX boards only. |
@@ -302,6 +316,8 @@ Behaviour depends on where controllers are connected on your board.
 | ----- | --------- |
 | Controllers on a separate USB port (boards built with PIO USB, such as the Fruit Jam) | The console's own USB port is free, so controllers keep working and the screen stays on. The menu returns to the game list when you are done. |
 | Controllers on the console's own USB port | That port is the one connected to the computer, so a USB controller cannot be used while the card is mounted. Press B on a controller in the NES port, or eject the drive on the computer. The console restarts afterwards. |
+
+On the Fruit Jam with the [Touch Deck](#fruit-jam-touch-deck) (HW_CONFIG 19), the USB-C port is also the serial port for log messages. Entering and leaving USB drive mode disconnects and reconnects the port for about a second, as the drive is added to it and removed again.
 
 ***
 
