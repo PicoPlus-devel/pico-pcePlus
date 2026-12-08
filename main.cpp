@@ -230,16 +230,9 @@ extern "C" void __not_in_flash_func(osd_gfx_lines_rendered)(int first_line, int 
     int display_y = first_line + current_y_offset;
     if (display_y < 0 || display_y >= 240) return;
 
-    uint16_t *dst;
-#if HSTX
-    dst = hstx_getlineFromFramebuffer(display_y);
-#elif FRAMEBUFFERISPOSSIBLE
-    auto *b = Frens::isFrameBufferUsed() ? nullptr : dvi_->getLineBuffer();
-    dst = b ? b->data() : &Frens::framebuffer[display_y * 320];
-#else
-    auto *b = dvi_->getLineBuffer();
-    dst = b->data();
-#endif
+    Frens::Video::Line ln;
+    Frens::Video::lineBegin(ln, display_y);
+    uint16_t *dst = ln.px;
 
     if (current_x_offset > 0)
         memset(dst, 0, current_x_offset * sizeof(uint16_t));
@@ -288,13 +281,7 @@ extern "C" void __not_in_flash_func(osd_gfx_lines_rendered)(int first_line, int 
         }
     }
 
-#if !HSTX
-#if FRAMEBUFFERISPOSSIBLE
-    if (b) dvi_->setLineBuffer(display_y, b);
-#else
-    dvi_->setLineBuffer(display_y, b);
-#endif
-#endif
+    Frens::Video::lineEnd(ln, display_y);
 }
 
 #if PICO_RP2350
@@ -431,13 +418,7 @@ static void __not_in_flash_func(pushAudioAndOverlay)()
                 hstx_push_audio_sample(l, r);
         }
     }
-    // Clear top/bottom border lines in HSTX framebuffer
-    for (int y = 0; y < current_y_offset; y++)
-        memset(hstx_getlineFromFramebuffer(y), 0, 320 * sizeof(uint16_t));
-    for (int y = current_y_offset + current_screen_h; y < 240; y++)
-        memset(hstx_getlineFromFramebuffer(y), 0, 320 * sizeof(uint16_t));
-
-#elif !HSTX
+#else
     // DVI audio (framebuffer and line-streaming paths)
 #if EXT_AUDIO_IS_ENABLED
     if (settings.flags.useExtAudio == 1 || Frens::isHeadPhoneJackConnected())
@@ -466,16 +447,16 @@ static void __not_in_flash_func(pushAudioAndOverlay)()
 #if EXT_AUDIO_IS_ENABLED
     }
 #endif
-#if FRAMEBUFFERISPOSSIBLE
-    if (Frens::isFrameBufferUsed())
-    {
-        // Clear top/bottom border lines in DVI framebuffer
-        for (int y = 0; y < current_y_offset; y++)
-            memset(&Frens::framebuffer[y * 320], 0, 320 * sizeof(uint16_t));
-        for (int y = current_y_offset + current_screen_h; y < 240; y++)
-            memset(&Frens::framebuffer[y * 320], 0, 320 * sizeof(uint16_t));
-    }
 #endif
+#if FRENS_VIDEO_HAS_FRAMEBUFFER
+    if (Frens::Video::fbActive())
+    {
+        // Clear the top/bottom border lines of the framebuffer
+        for (int y = 0; y < current_y_offset; y++)
+            memset(Frens::Video::fbLine(y), 0, 320 * sizeof(uint16_t));
+        for (int y = current_y_offset + current_screen_h; y < 240; y++)
+            memset(Frens::Video::fbLine(y), 0, 320 * sizeof(uint16_t));
+    }
 #endif
 
 #if CD_AUDIO_DIAG && PICO_RP2350
@@ -521,12 +502,7 @@ static inline int ProcessAfterFrameIsRendered()
 #if NES_PIN_CLK != -1
     nespad_read_start();
 #endif
-    auto count =
-#if !HSTX
-        dvi_->getFrameCounter();
-#else
-        hstx_getframecounter();
-#endif
+    auto count = Frens::Video::frameCount();
     auto onOff = hw_divider_s32_quotient_inlined(count, 60) & 1;
     Frens::blinkLed(onOff);
 #if NES_PIN_CLK != -1
