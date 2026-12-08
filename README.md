@@ -178,6 +178,8 @@ The parts list, build instructions and case are in the [Instructables guide, ste
 
 ## Fruit Jam Touch Deck
 
+<img src="assets/TouchDeck.jpg" width="400" alt="The Fruit Jam Touch Deck 2.8-inch display (Rev A) on a Fruit Jam">
+
 The [Adafruit Fruit Jam Touch Deck 2.8"](https://www.adafruit.com/product/6562) is a 320x240 display that plugs onto the Fruit Jam and is used instead of a monitor. There is no HDMI output. Flash `picopcePlus_AdafruitFruitJamTouchDeck_arm_piousb.uf2` instead of the Fruit Jam binary.
 
 - **Screen Mode** in the settings menu offers three views: **Original** shows the game at its original size, **8:7** widens a 256-pixel-wide picture to 288 pixels, as the 8:7 modes do on HDMI, and **Full width** stretches it across the whole display. SELECT + UP/DOWN cycles the same views. Games that use a resolution wider than 256 pixels are always shown at their original size. There are no scanlines.
