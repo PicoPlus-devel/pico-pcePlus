@@ -225,7 +225,16 @@ A metadata pack can be downloaded from the [releases page](https://github.com/Pi
 
 The emulator presents the PC Engine controller mapping on any connected USB controller, NES/SNES controller (directly wired), or Wii Classic Controller (via I²C). Supported USB devices include Sony DualShock 4 / DualSense, Sega Genesis Mini 1 and 2, Retro-bit 8-button Genesis-USB, PlayStation Classic, USB keyboards, and XInput-compatible controllers (Xbox 360, Xbox One, 8BitDo, and similar).
 
-The PC Engine controller has a D-pad, two action buttons (**I** and **II**), and two system buttons (**SELECT** and **RUN**).
+The PC Engine controller has a D-pad, two action buttons (**I** and **II**), and two system buttons (**SELECT** and **RUN**). Button II is on the left and button I on the right, as B and A on a NES controller.
+
+| PC Engine | NES controller | Button Layout NES (default) | Button Layout SNES | Keyboard |
+| --- | --- | --- | --- | --- |
+| II | B | B | Y | Z |
+| I | A | A | B | X |
+| SELECT | SELECT | SELECT | SELECT | A |
+| RUN | START | START | START | S |
+
+The *Button Layout* setting in the [settings menu](#settings-menu) applies to controllers with four face buttons (SNES, Xbox, PlayStation, Wii Classic), as in pico-infonesPlus. **NES** uses the bottom and the right button; **SNES** the left and the bottom one. The two layout columns name the buttons as on a SNES controller. On an Xbox pad, SNES Y, B and A are X, A and B; on a PlayStation pad Square, Cross and Circle. A Mega Drive pad plays II on A and I on B. The button combinations, such as RUN + I to show or hide the frame rate, always use the NES layout.
 
 During gameplay, **SELECT + RUN** opens the in-game settings menu, from which the game can be quit or reset, save states managed, and settings such as screen mode, framerate overlay and audio output changed. See [Settings menu](#settings-menu) for the full list.
 
@@ -281,6 +290,7 @@ the order they appear on screen.
 | Overscan fix in menu | For TVs that cut off the edges of the picture. **Off** (default), **Rows** leaves the top and bottom text rows of the menus blank, **Rows & columns** also leaves the first and last columns blank. The effect is shown while the setting is changed. It applies to the menus only, not to the game picture. |
 | Fruit Jam VU Meter | Let the NeoPixel LEDs follow the audio level. Fruit Jam only. |
 | Fruit Jam Volume Control | Volume of the built-in speaker and the audio jack (-63 to +23 dB). Fruit Jam only. |
+| Button Layout | The buttons a game uses as II and I. **NES** (default): B and A, the bottom and the right button on a controller with four face buttons. **SNES**: the left and the bottom button: Y and B on a SNES controller, X and A on XInput, Square and Cross on DualShock/DualSense, y and b on a Wii Classic controller. See [Controls](#controls). |
 | Overclock | Raise the CPU clock from 252 MHz to 384 MHz. The board reboots to apply the change. Required for SuperGrafx games to run at full speed with audio. HSTX boards only. File browser only, not available in-game. |
 | Controller Test | Show a gamepad graphic that follows the controller a button was last pressed on, plus a list of connected input sources. Useful for checking wiring and button mappings. Hold SELECT + UP for 2 seconds to exit. |
 | Enter BOOTSEL Mode | Reboot into BOOTSEL so new firmware can be flashed. |

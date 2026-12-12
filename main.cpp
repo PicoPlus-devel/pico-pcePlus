@@ -131,6 +131,7 @@ const int8_t g_settings_visibility_pce[MOPT_COUNT] = {
     [MOPT_MENU_OVERSCAN]            = 0,                  // Overscan in menu (menu.cpp force-shows this below the menu colors)
     [MOPT_GENESIS_PAD]              = 0,                  // Genesis only
     [MOPT_NES_PALETTE]              = 0,                  // NES only
+    [MOPT_BUTTON_LAYOUT]            = 1,                  // Button Layout: II and I on SNES Y and B (SNES) or B and A (NES)
 };
 
 const uint8_t g_available_screen_modes_pce[] = {
@@ -685,9 +686,51 @@ void readInputAndMapToPCE(DWORD *pdwPad1, DWORD *pdwPad2, DWORD *pdwSystem, bool
     unsigned long pushed, pushedsystem, pushedother;
     bool usbConnected = false;
 
+    // The Button Layout setting, as in pico-infonesPlus. The PC Engine pad has II on
+    // the left and I on the right, as a NES pad has B and A: II is NES B, I is NES A.
+    // NES (the default) plays them on a pad's B and A by name, so on the bottom and
+    // right button of a pad with four face buttons; SNES on its left and bottom
+    // button (SNES Y and B). Only the game sees that: pcebuttons below keeps the NES
+    // layout for the shortcuts (RUN + I, RUN + II), so they work in both layouts.
+    const bool snesLayout = settings.flags.snesButtonLayout;
+    // NES pad bits (dirs, I and II) to the PC Engine's.
+    auto nesToPce = [](int n) -> int
+    {
+        return (n & NESPAD_UP ? JOY_UP : 0) | (n & NESPAD_DOWN ? JOY_DOWN : 0) |
+               (n & NESPAD_LEFT ? JOY_LEFT : 0) | (n & NESPAD_RIGHT ? JOY_RIGHT : 0) |
+               (n & NESPAD_A ? JOY_A : 0) | (n & NESPAD_B ? JOY_B : 0);
+    };
+#if NES_PIN_CLK != -1
+    // Buttons of a GPIO pad in NES order. A NES pad shifts them out that way
+    // already; a SNES pad puts its B and Y in the A and B slots, so in the NES
+    // layout its face buttons are named instead: physical A drives NES A and
+    // physical B drives NES B, the same as on USB and Wii Classic pads. In the SNES
+    // layout the pad is taken positionally, which is SNES B and Y as NES A and B.
+    // From pico-infonesPlus.
+    auto nespadGameBits = [](int padnum, bool layoutSnes) -> int
+    {
+        if (layoutSnes || nespad_padtype[padnum] != NESPAD_TYPE_SNES)
+        {
+            return nespad_states[padnum];
+        }
+        const uint16_t ext = nespad_states_ext[padnum];
+        int v = ext & (NESPAD_SELECT | NESPAD_START | NESPAD_UP | NESPAD_DOWN | NESPAD_LEFT | NESPAD_RIGHT);
+        if (ext & (1u << 8)) v |= NESPAD_A;
+        if (ext & (1u << 0)) v |= NESPAD_B;
+        return v;
+    };
+#endif
+#if WII_PIN_SDA >= 0 and WII_PIN_SCL >= 0
+    // wiipad_read() has b (bottom) in bit 1 and y (left) in bit 9.
+    const int wiiGameBits = snesLayout ? ((wiipad_raw_cached & ~(NESPAD_A | NESPAD_B)) |
+                                          (wiipad_raw_cached & NESPAD_B ? NESPAD_A : 0) |
+                                          (wiipad_raw_cached & (1 << 9) ? NESPAD_B : 0))
+                                       : wiipad_raw_cached;
+#endif
+
     for (int i = 0; i < 2; i++)
     {
-        int nespadbuttons = 0;
+        int nespadbuttons = 0, nespadgame = 0;
         auto &dst = (i == 0) ? *pdwPad1 : *pdwPad2;
         auto &gp = io::getCurrentGamePadState(i);
         if (i == 0)
@@ -704,6 +747,16 @@ void readInputAndMapToPCE(DWORD *pdwPad1, DWORD *pdwPad2, DWORD *pdwSystem, bool
                          (gp.buttons & io::GamePadState::Button::A ? JOY_A : 0) |
                          (gp.buttons & io::GamePadState::Button::B ? JOY_B : 0) | 0;
 
+        // gamebuttons: what the game sees. Button::B and Button::Y are the bottom and
+        // left button of the pads that set snesFaceButtons.
+        int gamebuttons = pcebuttons;
+        if (snesLayout && gp.snesFaceButtons)
+        {
+            gamebuttons = (pcebuttons & ~(JOY_A | JOY_B)) |
+                          (gp.buttons & io::GamePadState::Button::B ? JOY_A : 0) |
+                          (gp.buttons & io::GamePadState::Button::Y ? JOY_B : 0);
+        }
+
         int otherButtons = (gp.buttons & io::GamePadState::Button::X ? OTHER_BUTTON1 : 0) |
                            (gp.buttons & io::GamePadState::Button::Y ? OTHER_BUTTON2 : 0) | 0;
 
@@ -715,39 +768,42 @@ void readInputAndMapToPCE(DWORD *pdwPad1, DWORD *pdwPad2, DWORD *pdwSystem, bool
         if (usbConnected)
         {
             if (i == 1)
-                nespadbuttons = nespadbuttons | nespad_states[1] | nespad_states[0];
+            {
+                nespadbuttons |= nespadGameBits(1, false) | nespadGameBits(0, false);
+                nespadgame |= nespadGameBits(1, snesLayout) | nespadGameBits(0, snesLayout);
+            }
         }
         else
         {
-            nespadbuttons |= nespad_states[i];
+            nespadbuttons |= nespadGameBits(i, false);
+            nespadgame |= nespadGameBits(i, snesLayout);
         }
 #endif
 #if WII_PIN_SDA >= 0 and WII_PIN_SCL >= 0
         if (usbConnected)
         {
             if (i == 1)
+            {
                 nespadbuttons |= wiipad_raw_cached;
+                nespadgame |= wiiGameBits;
+            }
         }
         else
         {
             if (i == 0)
+            {
                 nespadbuttons |= wiipad_raw_cached;
+                nespadgame |= wiiGameBits;
+            }
         }
 #endif
-        if (nespadbuttons > 0)
-        {
-            pcebuttons |= ((nespadbuttons & NESPAD_UP ? JOY_UP : 0) |
-                           (nespadbuttons & NESPAD_DOWN ? JOY_DOWN : 0) |
-                           (nespadbuttons & NESPAD_LEFT ? JOY_LEFT : 0) |
-                           (nespadbuttons & NESPAD_RIGHT ? JOY_RIGHT : 0) |
-                           (nespadbuttons & NESPAD_A ? JOY_A : 0) |
-                           (nespadbuttons & NESPAD_B ? JOY_B : 0) | 0);
-            pcesystem[i] |= ((nespadbuttons & NESPAD_SELECT ? JOY_SELECT : 0) |
-                             (nespadbuttons & NESPAD_START ? JOY_RUN : 0) | 0);
-        }
+        pcebuttons |= nesToPce(nespadbuttons);
+        gamebuttons |= nesToPce(nespadgame);
+        pcesystem[i] |= ((nespadbuttons & NESPAD_SELECT ? JOY_SELECT : 0) |
+                         (nespadbuttons & NESPAD_START ? JOY_RUN : 0) | 0);
 
         // Write combined buttons to PCE joypad registers
-        PCE.Joypad.regs[i] = pcebuttons | pcesystem[i];
+        PCE.Joypad.regs[i] = gamebuttons | pcesystem[i];
 #if FRENS_ATTRACT_APP
         if (i == 0)
             PCE.Joypad.regs[0] |= attractPressRun();
