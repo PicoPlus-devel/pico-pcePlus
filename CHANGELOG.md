@@ -13,7 +13,7 @@ Besides HDMI, LCD screens are supported, starting with the Fruit Jam Touch Deck 
 > [!IMPORTANT]
 > An **RP2350** board is required. The original RP2040 (Pico 1) is not supported.
 
-# Next release
+# v0.11
 
 ## What's new
 
