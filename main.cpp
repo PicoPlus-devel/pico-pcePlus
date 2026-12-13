@@ -16,6 +16,7 @@
 #include "ff.h"
 #include "tusb.h"
 #include "gamepad.h"
+#include "gpio_gamepad.h"
 #include "menu.h"
 #include "nespad.h"
 #include "wiipad.h"
@@ -110,7 +111,7 @@ const int8_t g_settings_visibility_pce[MOPT_COUNT] = {
     [MOPT_FONT_COLOR]               = 1,                  // Font Color
     [MOPT_FONT_BACK_COLOR]          = 1,                  // Font Back Color
     [MOPT_FRUITJAM_VUMETER]         = ENABLE_VU_METER,    // VU Meter
-    [MOPT_FRUITJAM_VOLUME_CONTROL]  = (HW_CONFIG == 8),   // Fruit Jam Volume Control
+    [MOPT_FRUITJAM_VOLUME_CONTROL]  = (HW_CONFIG == 8 || HW_CONFIG == 19), // Fruit Jam Volume Control
     [MOPT_DMG_PALETTE]              = 0,                  // DMG Palette (not applicable for PCE)
     [MOPT_BORDER_MODE]              = 0,                  // Border Mode (Super Gameboy style borders not applicable for PCE)
     [MOPT_RAPID_FIRE_ON_A]          = 0,                  // Rapid Fire on A
@@ -131,6 +132,7 @@ const int8_t g_settings_visibility_pce[MOPT_COUNT] = {
     [MOPT_MENU_OVERSCAN]            = 0,                  // Overscan in menu (menu.cpp force-shows this below the menu colors)
     [MOPT_GENESIS_PAD]              = 0,                  // Genesis only
     [MOPT_NES_PALETTE]              = 0,                  // NES only
+    [MOPT_BUTTON_LAYOUT]            = 1,                  // Button Layout: II and I on SNES Y and B (SNES) or B and A (NES)
 };
 
 const uint8_t g_available_screen_modes_pce[] = {
@@ -230,16 +232,9 @@ extern "C" void __not_in_flash_func(osd_gfx_lines_rendered)(int first_line, int 
     int display_y = first_line + current_y_offset;
     if (display_y < 0 || display_y >= 240) return;
 
-    uint16_t *dst;
-#if HSTX
-    dst = hstx_getlineFromFramebuffer(display_y);
-#elif FRAMEBUFFERISPOSSIBLE
-    auto *b = Frens::isFrameBufferUsed() ? nullptr : dvi_->getLineBuffer();
-    dst = b ? b->data() : &Frens::framebuffer[display_y * 320];
-#else
-    auto *b = dvi_->getLineBuffer();
-    dst = b->data();
-#endif
+    Frens::Video::Line ln;
+    Frens::Video::lineBegin(ln, display_y);
+    uint16_t *dst = ln.px;
 
     if (current_x_offset > 0)
         memset(dst, 0, current_x_offset * sizeof(uint16_t));
@@ -288,13 +283,7 @@ extern "C" void __not_in_flash_func(osd_gfx_lines_rendered)(int first_line, int 
         }
     }
 
-#if !HSTX
-#if FRAMEBUFFERISPOSSIBLE
-    if (b) dvi_->setLineBuffer(display_y, b);
-#else
-    dvi_->setLineBuffer(display_y, b);
-#endif
-#endif
+    Frens::Video::lineEnd(ln, display_y);
 }
 
 #if PICO_RP2350
@@ -431,13 +420,7 @@ static void __not_in_flash_func(pushAudioAndOverlay)()
                 hstx_push_audio_sample(l, r);
         }
     }
-    // Clear top/bottom border lines in HSTX framebuffer
-    for (int y = 0; y < current_y_offset; y++)
-        memset(hstx_getlineFromFramebuffer(y), 0, 320 * sizeof(uint16_t));
-    for (int y = current_y_offset + current_screen_h; y < 240; y++)
-        memset(hstx_getlineFromFramebuffer(y), 0, 320 * sizeof(uint16_t));
-
-#elif !HSTX
+#else
     // DVI audio (framebuffer and line-streaming paths)
 #if EXT_AUDIO_IS_ENABLED
     if (settings.flags.useExtAudio == 1 || Frens::isHeadPhoneJackConnected())
@@ -466,16 +449,16 @@ static void __not_in_flash_func(pushAudioAndOverlay)()
 #if EXT_AUDIO_IS_ENABLED
     }
 #endif
-#if FRAMEBUFFERISPOSSIBLE
-    if (Frens::isFrameBufferUsed())
-    {
-        // Clear top/bottom border lines in DVI framebuffer
-        for (int y = 0; y < current_y_offset; y++)
-            memset(&Frens::framebuffer[y * 320], 0, 320 * sizeof(uint16_t));
-        for (int y = current_y_offset + current_screen_h; y < 240; y++)
-            memset(&Frens::framebuffer[y * 320], 0, 320 * sizeof(uint16_t));
-    }
 #endif
+#if FRENS_VIDEO_HAS_FRAMEBUFFER
+    if (Frens::Video::fbActive())
+    {
+        // Clear the top/bottom border lines of the framebuffer
+        for (int y = 0; y < current_y_offset; y++)
+            memset(Frens::Video::fbLine(y), 0, 320 * sizeof(uint16_t));
+        for (int y = current_y_offset + current_screen_h; y < 240; y++)
+            memset(Frens::Video::fbLine(y), 0, 320 * sizeof(uint16_t));
+    }
 #endif
 
 #if CD_AUDIO_DIAG && PICO_RP2350
@@ -493,12 +476,10 @@ extern "C" uint8_t *__not_in_flash_func(osd_gfx_framebuffer)(int width, int heig
     current_y_offset = (240 - current_screen_h) / 2;
 
 #if HSTX
-    static int last_w = -1;
-    if (current_screen_w != last_w)
-    {
-        hstx_setAspectRatio87((scaleMode8_7_ && current_screen_w <= 256) ? 1 : 0);
-        last_w = current_screen_w;
-    }
+    // Set on every call, not only when the width changes: the menus and SELECT+UP/DOWN set the
+    // 8:7 switch from the screen mode alone, and a picture wider than 256 pixels must stay 1:1.
+    // Both back-ends only store the value.
+    hstx_setAspectRatio87((scaleMode8_7_ && current_screen_w <= 256) ? 1 : 0);
 #endif
 
     return pce_line_buffer - osd_gfx_render_line * XBUF_WIDTH;
@@ -523,12 +504,7 @@ static inline int ProcessAfterFrameIsRendered()
 #if NES_PIN_CLK != -1
     nespad_read_start();
 #endif
-    auto count =
-#if !HSTX
-        dvi_->getFrameCounter();
-#else
-        hstx_getframecounter();
-#endif
+    auto count = Frens::Video::frameCount();
     auto onOff = hw_divider_s32_quotient_inlined(count, 60) & 1;
     Frens::blinkLed(onOff);
 #if NES_PIN_CLK != -1
@@ -552,7 +528,7 @@ static inline int ProcessAfterFrameIsRendered()
             int nchars = 0;
             fpsString[nchars++] = '0' + (fps / 10);
             fpsString[nchars++] = '0' + (fps % 10);
-#if HSTX
+#if FRENS_HDMI
             // Append the HSTX auto-resync count so display glitches are visible.
             fpsString[nchars++] = ' ';
             fpsString[nchars++] = 'R';
@@ -687,9 +663,51 @@ void readInputAndMapToPCE(DWORD *pdwPad1, DWORD *pdwPad2, DWORD *pdwSystem, bool
     unsigned long pushed, pushedsystem, pushedother;
     bool usbConnected = false;
 
+    // The Button Layout setting, as in pico-infonesPlus. The PC Engine pad has II on
+    // the left and I on the right, as a NES pad has B and A: II is NES B, I is NES A.
+    // NES (the default) plays them on a pad's B and A by name, so on the bottom and
+    // right button of a pad with four face buttons; SNES on its left and bottom
+    // button (SNES Y and B). Only the game sees that: pcebuttons below keeps the NES
+    // layout for the shortcuts (RUN + I, RUN + II), so they work in both layouts.
+    const bool snesLayout = settings.flags.snesButtonLayout;
+    // NES pad bits (dirs, I and II) to the PC Engine's.
+    auto nesToPce = [](int n) -> int
+    {
+        return (n & NESPAD_UP ? JOY_UP : 0) | (n & NESPAD_DOWN ? JOY_DOWN : 0) |
+               (n & NESPAD_LEFT ? JOY_LEFT : 0) | (n & NESPAD_RIGHT ? JOY_RIGHT : 0) |
+               (n & NESPAD_A ? JOY_A : 0) | (n & NESPAD_B ? JOY_B : 0);
+    };
+#if NES_PIN_CLK != -1
+    // Buttons of a GPIO pad in NES order. A NES pad shifts them out that way
+    // already; a SNES pad puts its B and Y in the A and B slots, so in the NES
+    // layout its face buttons are named instead: physical A drives NES A and
+    // physical B drives NES B, the same as on USB and Wii Classic pads. In the SNES
+    // layout the pad is taken positionally, which is SNES B and Y as NES A and B.
+    // From pico-infonesPlus.
+    auto nespadGameBits = [](int padnum, bool layoutSnes) -> int
+    {
+        if (layoutSnes || nespad_padtype[padnum] != NESPAD_TYPE_SNES)
+        {
+            return nespad_states[padnum];
+        }
+        const uint16_t ext = nespad_states_ext[padnum];
+        int v = ext & (NESPAD_SELECT | NESPAD_START | NESPAD_UP | NESPAD_DOWN | NESPAD_LEFT | NESPAD_RIGHT);
+        if (ext & (1u << 8)) v |= NESPAD_A;
+        if (ext & (1u << 0)) v |= NESPAD_B;
+        return v;
+    };
+#endif
+#if WII_PIN_SDA >= 0 and WII_PIN_SCL >= 0
+    // wiipad_read() has b (bottom) in bit 1 and y (left) in bit 9.
+    const int wiiGameBits = snesLayout ? ((wiipad_raw_cached & ~(NESPAD_A | NESPAD_B)) |
+                                          (wiipad_raw_cached & NESPAD_B ? NESPAD_A : 0) |
+                                          (wiipad_raw_cached & (1 << 9) ? NESPAD_B : 0))
+                                       : wiipad_raw_cached;
+#endif
+
     for (int i = 0; i < 2; i++)
     {
-        int nespadbuttons = 0;
+        int nespadbuttons = 0, nespadgame = 0;
         auto &dst = (i == 0) ? *pdwPad1 : *pdwPad2;
         auto &gp = io::getCurrentGamePadState(i);
         if (i == 0)
@@ -699,57 +717,76 @@ void readInputAndMapToPCE(DWORD *pdwPad1, DWORD *pdwPad2, DWORD *pdwSystem, bool
                 strcpy(gamepadType, gp.GamePadName);
         }
 
-        int pcebuttons = (gp.buttons & io::GamePadState::Button::LEFT ? JOY_LEFT : 0) |
-                         (gp.buttons & io::GamePadState::Button::RIGHT ? JOY_RIGHT : 0) |
-                         (gp.buttons & io::GamePadState::Button::UP ? JOY_UP : 0) |
-                         (gp.buttons & io::GamePadState::Button::DOWN ? JOY_DOWN : 0) |
-                         (gp.buttons & io::GamePadState::Button::A ? JOY_A : 0) |
-                         (gp.buttons & io::GamePadState::Button::B ? JOY_B : 0) | 0;
+        // The handheld's own buttons (FRENS_GPIO_GAMEPAD, else none) are player 1's too:
+        // a pad with two game buttons in the NES layout, whatever the Button Layout.
+        const uint32_t local = (i == 0) ? io::readGpioGamePad() : 0;
+        const uint32_t buttons = gp.buttons | local;
+        int pcebuttons = (buttons & io::GamePadState::Button::LEFT ? JOY_LEFT : 0) |
+                         (buttons & io::GamePadState::Button::RIGHT ? JOY_RIGHT : 0) |
+                         (buttons & io::GamePadState::Button::UP ? JOY_UP : 0) |
+                         (buttons & io::GamePadState::Button::DOWN ? JOY_DOWN : 0) |
+                         (buttons & io::GamePadState::Button::A ? JOY_A : 0) |
+                         (buttons & io::GamePadState::Button::B ? JOY_B : 0) | 0;
 
-        int otherButtons = (gp.buttons & io::GamePadState::Button::X ? OTHER_BUTTON1 : 0) |
-                           (gp.buttons & io::GamePadState::Button::Y ? OTHER_BUTTON2 : 0) | 0;
+        // gamebuttons: what the game sees. Button::B and Button::Y are the bottom and
+        // left button of the pads that set snesFaceButtons.
+        int gamebuttons = pcebuttons;
+        if (snesLayout && gp.snesFaceButtons)
+        {
+            gamebuttons = (pcebuttons & ~(JOY_A | JOY_B)) |
+                          (local & io::GamePadState::Button::A ? JOY_A : 0) |
+                          (local & io::GamePadState::Button::B ? JOY_B : 0) |
+                          (gp.buttons & io::GamePadState::Button::B ? JOY_A : 0) |
+                          (gp.buttons & io::GamePadState::Button::Y ? JOY_B : 0);
+        }
+
+        int otherButtons = (buttons & io::GamePadState::Button::X ? OTHER_BUTTON1 : 0) |
+                           (buttons & io::GamePadState::Button::Y ? OTHER_BUTTON2 : 0) | 0;
 
         pcesystem[i] =
-            (gp.buttons & io::GamePadState::Button::SELECT ? JOY_SELECT : 0) |
-            (gp.buttons & io::GamePadState::Button::START ? JOY_RUN : 0) | 0;
+            (buttons & io::GamePadState::Button::SELECT ? JOY_SELECT : 0) |
+            (buttons & io::GamePadState::Button::START ? JOY_RUN : 0) | 0;
 
 #if NES_PIN_CLK != -1
         if (usbConnected)
         {
             if (i == 1)
-                nespadbuttons = nespadbuttons | nespad_states[1] | nespad_states[0];
+            {
+                nespadbuttons |= nespadGameBits(1, false) | nespadGameBits(0, false);
+                nespadgame |= nespadGameBits(1, snesLayout) | nespadGameBits(0, snesLayout);
+            }
         }
         else
         {
-            nespadbuttons |= nespad_states[i];
+            nespadbuttons |= nespadGameBits(i, false);
+            nespadgame |= nespadGameBits(i, snesLayout);
         }
 #endif
 #if WII_PIN_SDA >= 0 and WII_PIN_SCL >= 0
         if (usbConnected)
         {
             if (i == 1)
+            {
                 nespadbuttons |= wiipad_raw_cached;
+                nespadgame |= wiiGameBits;
+            }
         }
         else
         {
             if (i == 0)
+            {
                 nespadbuttons |= wiipad_raw_cached;
+                nespadgame |= wiiGameBits;
+            }
         }
 #endif
-        if (nespadbuttons > 0)
-        {
-            pcebuttons |= ((nespadbuttons & NESPAD_UP ? JOY_UP : 0) |
-                           (nespadbuttons & NESPAD_DOWN ? JOY_DOWN : 0) |
-                           (nespadbuttons & NESPAD_LEFT ? JOY_LEFT : 0) |
-                           (nespadbuttons & NESPAD_RIGHT ? JOY_RIGHT : 0) |
-                           (nespadbuttons & NESPAD_A ? JOY_A : 0) |
-                           (nespadbuttons & NESPAD_B ? JOY_B : 0) | 0);
-            pcesystem[i] |= ((nespadbuttons & NESPAD_SELECT ? JOY_SELECT : 0) |
-                             (nespadbuttons & NESPAD_START ? JOY_RUN : 0) | 0);
-        }
+        pcebuttons |= nesToPce(nespadbuttons);
+        gamebuttons |= nesToPce(nespadgame);
+        pcesystem[i] |= ((nespadbuttons & NESPAD_SELECT ? JOY_SELECT : 0) |
+                         (nespadbuttons & NESPAD_START ? JOY_RUN : 0) | 0);
 
         // Write combined buttons to PCE joypad registers
-        PCE.Joypad.regs[i] = pcebuttons | pcesystem[i];
+        PCE.Joypad.regs[i] = gamebuttons | pcesystem[i];
 #if FRENS_ATTRACT_APP
         if (i == 0)
             PCE.Joypad.regs[0] |= attractPressRun();
@@ -781,13 +818,17 @@ void readInputAndMapToPCE(DWORD *pdwPad1, DWORD *pdwPad2, DWORD *pdwSystem, bool
             {
 #if EXT_AUDIO_IS_ENABLED && !HSTX
                 settings.flags.useExtAudio = !settings.flags.useExtAudio;
-#else
+#elif !FRENS_LCD
                 settings.flags.useExtAudio = 0;
 #endif
+                // On the LCD (FRENS_LCD) sound always goes to the DAC: there is no HDMI audio to
+                // switch to.
             }
             else if (pushed & JOY_UP)
             {
-#if !HSTX
+                // On the LCD (FRENS_LCD) this steps through the views of Screen Mode; it has no
+                // scanlines.
+#if !HSTX || FRENS_LCD
                 scaleMode8_7_ = Frens::screenMode(-1);
 #else
                 Frens::toggleScanLines();
@@ -795,7 +836,7 @@ void readInputAndMapToPCE(DWORD *pdwPad1, DWORD *pdwPad2, DWORD *pdwSystem, bool
             }
             else if (pushed & JOY_DOWN)
             {
-#if !HSTX
+#if !HSTX || FRENS_LCD
                 scaleMode8_7_ = Frens::screenMode(+1);
 #else
                 Frens::toggleScanLines();
@@ -835,14 +876,14 @@ void readInputAndMapToPCE(DWORD *pdwPad1, DWORD *pdwPad2, DWORD *pdwSystem, bool
             }
             else if (pushed & JOY_LEFT)
             {
-#if HW_CONFIG == 8
+#if HW_CONFIG == 8 || HW_CONFIG == 19
                 settings.fruitjamVolumeLevel = std::max(-63, settings.fruitjamVolumeLevel - 1);
                 EXT_AUDIO_SETVOLUME(settings.fruitjamVolumeLevel);
 #endif
             }
             else if (pushed & JOY_RIGHT)
             {
-#if HW_CONFIG == 8
+#if HW_CONFIG == 8 || HW_CONFIG == 19
                 settings.fruitjamVolumeLevel = std::min(23, settings.fruitjamVolumeLevel + 1);
                 EXT_AUDIO_SETVOLUME(settings.fruitjamVolumeLevel);
 #endif

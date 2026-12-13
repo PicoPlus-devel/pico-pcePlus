@@ -2,7 +2,7 @@
 
 ## Introduction
 
-**pico-pcePlus** is a PC Engine / TurboGrafx-16 emulator for RP2350-based microcontrollers. It is built on the [pce-go](https://github.com/ducalex/retro-go) emulation core from retro-go by ducalex, integrated with the video, audio, menu, and SD card framework from [pico-infonesPlus](https://github.com/PicoPlus-devel/pico-infonesPlus).
+**pico-pcePlus** is a PC Engine / TurboGrafx-16 emulator for RP2350-based microcontrollers. It is built on the [pce-go](https://github.com/ducalex/retro-go) emulation core from retro-go by ducalex, integrated with the video, audio, menu, and SD card framework from [pico-infonesPlus](https://github.com/PicoPlus-devel/pico-infonesPlus). Besides HDMI, LCD screens are supported, starting with the [Fruit Jam Touch Deck](#fruit-jam-touch-deck) and the [PicoPocket handhelds](#picopocket-and-picopocket-royale).
 
 
 > [!IMPORTANT]
@@ -83,6 +83,10 @@ This includes the [Olimex RP2040-PICO-PC](https://www.olimex.com/Products/MicroP
 The [Pico Computer 3](https://github.com/UKTailwind/Pico-Computer-3) is supported as well. It has PSRAM on the board, and up to two NES or SNES controllers and a Wii Classic controller connect to its I/O header; see [Pico Computer 3](https://github.com/PicoPlus-devel/pico-infonesPlus#pico-computer-3). Support for this board is new, and its pin assignment may still change.
 
 The [PCB for the Waveshare RP2350-PiZero](https://github.com/PicoPlus-devel/pico-infonesPlus#pcb-with-waveshare-rp2350-pizero), designed by Liu Szuping ([szuping](https://github.com/szuping)), is supported as well. Video goes through the HDMI port of the PCB, and sound through HDMI, or through the audio jack with *External Audio* in the settings menu. Up to two NES or SNES controllers connect to the controller ports of the PCB, or Bluetooth controllers through an ESP32 module running [BlueRetro](https://github.com/darthcloud/blueretro) in its socket. PSRAM is optional and has to be soldered onto the RP2350-PiZero. With *Overclock* on, some TVs and monitors lose the picture for a few seconds at a time during CD-ROM² games, while others show it without interruption; this is a limitation of the RP2350-PiZero at 384 MHz. At the default 252 MHz, and with HuCard games, this does not occur. The PCB design is not yet available.
+
+The Adafruit Fruit Jam can also be used with the [Fruit Jam Touch Deck 2.8"](https://www.adafruit.com/product/6562) display instead of a monitor; see [Fruit Jam Touch Deck](#fruit-jam-touch-deck).
+
+The emulator also runs on the PicoPocket and PicoPocket Royale handhelds, with their own display, buttons and speaker; see [PicoPocket and PicoPocket Royale](#picopocket-and-picopocket-royale).
 
 A board and its breakouts can also be built into a finished little console on one of the [custom PCBs](#custom-pcbs).
 
@@ -174,6 +178,34 @@ The parts list, build instructions and case are in the [Instructables guide, ste
 
 ***
 
+## Fruit Jam Touch Deck
+
+<img src="assets/TouchDeck.jpg" width="400" alt="The Fruit Jam Touch Deck 2.8-inch display (Rev A) on a Fruit Jam">
+
+The [Adafruit Fruit Jam Touch Deck 2.8"](https://www.adafruit.com/product/6562) is a 320x240 display that plugs onto the Fruit Jam and is used instead of a monitor. There is no HDMI output. Flash `picopcePlus_AdafruitFruitJamTouchDeck_arm_piousb.uf2` instead of the Fruit Jam binary.
+
+- **Screen Mode** in the settings menu offers three views: **Original** shows the game at its original size, **8:7** widens a 256-pixel-wide picture to 288 pixels, as the 8:7 modes do on HDMI, and **Full width** stretches it across the whole display. SELECT + UP/DOWN cycles the same views. Games that use a resolution wider than 256 pixels are always shown at their original size. There are no scanlines.
+- The Fruit Jam has PSRAM, so SuperGrafx and CD-ROM² games are supported as on the Fruit Jam with HDMI, including the switch to 384 MHz for SuperGrafx games and the **Overclock** setting.
+- Scanline Type, Display Mode, External Audio and Overscan fix in menu are not offered: the display has no scanlines and no overscan, and sound always comes from the speaker or the headphone jack of the Fruit Jam. The framerate overlay shows no video resync count.
+- The touch screen and the buttons of the Touch Deck are not used.
+- The USB-C port of the Fruit Jam appears on a computer as a serial port that carries the emulator's log messages, and in [USB drive mode](#usb-drive-mode) also as a drive.
+
+***
+
+## PicoPocket and PicoPocket Royale
+
+The [PicoPocket and PicoPocket Royale](https://github.com/Megazoids-Hut/PicoPocket-Royale) are handhelds by Megazoid's Hut, built around a Raspberry Pi Pico 2, with a 320x240 display, a D-pad, four buttons, a speaker and a microSD card slot. Both use the same file, `picopcePlus_PicoPocket_arm.uf2`. Only the Pico 2 (RP2350) versions of the handhelds are supported.
+
+- **Buttons:** B is button II and A is button I. X is RUN and Y is SELECT, so Y + X opens the settings menu.
+- **Colors:** the display of the PicoPocket (2 inch) needs its colors inverted, the display of the PicoPocket Royale (2.8 inch) does not. Colors are not inverted by default. If the picture looks like a photographic negative, set **Invert Colors** in the settings menu to ON. The choice is stored in `/lcd.txt` on the SD card and applies to every emulator and to [pico-bootLoader](https://github.com/PicoPlus-devel/pico-bootLoader). The file can also be written on a computer: the line `INVERT=1` inverts the colors, `INVERT=0` does not.
+- **Screen Mode** offers the same views as on the [Fruit Jam Touch Deck](#fruit-jam-touch-deck): Original, 8:7 and Full width.
+- **Sound:** through the speaker, and on the PicoPocket Royale also through the headphone jack, at a fixed level. There is no volume setting.
+- **No PSRAM:** the handhelds play HuCard ROMs, which are copied from the SD card into flash memory before they start. SuperGrafx and CD-ROM² games are not supported.
+
+Support for these handhelds was contributed by Gavin Knight ([DynaMight1124](https://github.com/DynaMight1124)).
+
+***
+
 ## CD-ROM² BIOS
 
 CD-ROM² games require a System Card BIOS to boot. The BIOS file must be supplied by the user; it is not distributed with the emulator.
@@ -209,7 +241,16 @@ A metadata pack can be downloaded from the [releases page](https://github.com/Pi
 
 The emulator presents the PC Engine controller mapping on any connected USB controller, NES/SNES controller (directly wired), or Wii Classic Controller (via I²C). Supported USB devices include Sony DualShock 4 / DualSense, Sega Genesis Mini 1 and 2, Retro-bit 8-button Genesis-USB, PlayStation Classic, USB keyboards, and XInput-compatible controllers (Xbox 360, Xbox One, 8BitDo, and similar).
 
-The PC Engine controller has a D-pad, two action buttons (**I** and **II**), and two system buttons (**SELECT** and **RUN**).
+The PC Engine controller has a D-pad, two action buttons (**I** and **II**), and two system buttons (**SELECT** and **RUN**). Button II is on the left and button I on the right, as B and A on a NES controller.
+
+| PC Engine | NES controller | Button Layout NES (default) | Button Layout SNES | Keyboard |
+| --- | --- | --- | --- | --- |
+| II | B | B | Y | Z |
+| I | A | A | B | X |
+| SELECT | SELECT | SELECT | SELECT | A |
+| RUN | START | START | START | S |
+
+The *Button Layout* setting in the [settings menu](#settings-menu) applies to controllers with four face buttons (SNES, Xbox, PlayStation, Wii Classic), as in pico-infonesPlus. **NES** uses the bottom and the right button; **SNES** the left and the bottom one. The two layout columns name the buttons as on a SNES controller. On an Xbox pad, SNES Y, B and A are X, A and B; on a PlayStation pad Square, Cross and Circle. A Mega Drive pad plays II on A and I on B. The button combinations, such as RUN + I to show or hide the frame rate, always use the NES layout.
 
 During gameplay, **SELECT + RUN** opens the in-game settings menu, from which the game can be quit or reset, save states managed, and settings such as screen mode, framerate overlay and audio output changed. See [Settings menu](#settings-menu) for the full list.
 
@@ -256,7 +297,7 @@ the order they appear on screen.
 | Reset game | Reset the running game. In-game only. |
 | Return to boot loader | Go back to the emulator picker. Only present in [pico-bootLoader](https://github.com/PicoPlus-devel/pico-bootLoader) builds. |
 | Save/Load State | Save or load the game state in one of five slots or the quick save slot, and switch automatic saving on exit and loading on start on or off. In-game only. |
-| Screen Mode | Cycle the screen modes: 1:1 or 8:7 pixel aspect ratio, each with or without scanlines. On HSTX boards, games that use a resolution wider than 256 pixels are always shown 1:1. |
+| Screen Mode | Cycle the screen modes: 1:1 or 8:7 pixel aspect ratio, each with or without scanlines. On HSTX boards, games that use a resolution wider than 256 pixels are always shown 1:1. On the [Fruit Jam Touch Deck](#fruit-jam-touch-deck) and the [PicoPocket](#picopocket-and-picopocket-royale) the views Original, 8:7 and Full width are offered instead. |
 | Scanline Type | Simple or LCD style scanlines. HSTX boards only. |
 | Framerate Overlay | Show the frames per second on screen. On HSTX boards the number of video resyncs is shown next to it. |
 | Display Mode | HDMI or DVI output. HSTX boards only. |
@@ -265,6 +306,7 @@ the order they appear on screen.
 | Overscan fix in menu | For TVs that cut off the edges of the picture. **Off** (default), **Rows** leaves the top and bottom text rows of the menus blank, **Rows & columns** also leaves the first and last columns blank. The effect is shown while the setting is changed. It applies to the menus only, not to the game picture. |
 | Fruit Jam VU Meter | Let the NeoPixel LEDs follow the audio level. Fruit Jam only. |
 | Fruit Jam Volume Control | Volume of the built-in speaker and the audio jack (-63 to +23 dB). Fruit Jam only. |
+| Button Layout | The buttons a game uses as II and I. **NES** (default): B and A, the bottom and the right button on a controller with four face buttons. **SNES**: the left and the bottom button: Y and B on a SNES controller, X and A on XInput, Square and Cross on DualShock/DualSense, y and b on a Wii Classic controller. See [Controls](#controls). |
 | Overclock | Raise the CPU clock from 252 MHz to 384 MHz. The board reboots to apply the change. Required for SuperGrafx games to run at full speed with audio. HSTX boards only. File browser only, not available in-game. |
 | Controller Test | Show a gamepad graphic that follows the controller a button was last pressed on, plus a list of connected input sources. Useful for checking wiring and button mappings. Hold SELECT + UP for 2 seconds to exit. |
 | Enter BOOTSEL Mode | Reboot into BOOTSEL so new firmware can be flashed. |
@@ -302,6 +344,8 @@ Behaviour depends on where controllers are connected on your board.
 | ----- | --------- |
 | Controllers on a separate USB port (boards built with PIO USB, such as the Fruit Jam) | The console's own USB port is free, so controllers keep working and the screen stays on. The menu returns to the game list when you are done. |
 | Controllers on the console's own USB port | That port is the one connected to the computer, so a USB controller cannot be used while the card is mounted. Press B on a controller in the NES port, or eject the drive on the computer. The console restarts afterwards. |
+
+On the Fruit Jam with the [Touch Deck](#fruit-jam-touch-deck) (HW_CONFIG 19), the USB-C port is also the serial port for log messages. Entering and leaving USB drive mode disconnects and reconnects the port for about a second, as the drive is added to it and removed again.
 
 ***
 
