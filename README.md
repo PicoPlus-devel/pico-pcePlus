@@ -86,6 +86,8 @@ The [PCB for the Waveshare RP2350-PiZero](https://github.com/PicoPlus-devel/pico
 
 The Adafruit Fruit Jam can also be used with the [Fruit Jam Touch Deck 2.8"](https://www.adafruit.com/product/6562) display instead of a monitor; see [Fruit Jam Touch Deck](#fruit-jam-touch-deck).
 
+The emulator also runs on the PicoPocket and PicoPocket Royale handhelds, with their own display, buttons and speaker; see [PicoPocket and PicoPocket Royale](#picopocket-and-picopocket-royale).
+
 A board and its breakouts can also be built into a finished little console on one of the [custom PCBs](#custom-pcbs).
 
 ***
@@ -190,6 +192,20 @@ The [Adafruit Fruit Jam Touch Deck 2.8"](https://www.adafruit.com/product/6562) 
 
 ***
 
+## PicoPocket and PicoPocket Royale
+
+The [PicoPocket and PicoPocket Royale](https://github.com/Megazoids-Hut/PicoPocket-Royale) are handhelds by Megazoid's Hut, built around a Raspberry Pi Pico 2, with a 320x240 display, a D-pad, four buttons, a speaker and a microSD card slot. Both use the same file, `picopcePlus_PicoPocket_arm.uf2`. Only the Pico 2 (RP2350) versions of the handhelds are supported.
+
+- **Buttons:** B is button II and A is button I. X is RUN and Y is SELECT, so Y + X opens the settings menu.
+- **Colors:** the display of the PicoPocket (2 inch) needs its colors inverted, the display of the PicoPocket Royale (2.8 inch) does not. Colors are not inverted by default. If the picture looks like a photographic negative, set **Invert Colors** in the settings menu to ON. The choice is stored in `/lcd.txt` on the SD card and applies to every emulator and to [pico-bootLoader](https://github.com/PicoPlus-devel/pico-bootLoader). The file can also be written on a computer: the line `INVERT=1` inverts the colors, `INVERT=0` does not.
+- **Screen Mode** offers the same views as on the [Fruit Jam Touch Deck](#fruit-jam-touch-deck): Original, 8:7 and Full width.
+- **Sound:** through the speaker, and on the PicoPocket Royale also through the headphone jack, at a fixed level. There is no volume setting.
+- **No PSRAM:** the handhelds play HuCard ROMs, which are copied from the SD card into flash memory before they start. SuperGrafx and CD-ROM² games are not supported.
+
+Support for these handhelds was contributed by Gavin Knight ([DynaMight1124](https://github.com/DynaMight1124)).
+
+***
+
 ## CD-ROM² BIOS
 
 CD-ROM² games require a System Card BIOS to boot. The BIOS file must be supplied by the user; it is not distributed with the emulator.
@@ -281,7 +297,7 @@ the order they appear on screen.
 | Reset game | Reset the running game. In-game only. |
 | Return to boot loader | Go back to the emulator picker. Only present in [pico-bootLoader](https://github.com/PicoPlus-devel/pico-bootLoader) builds. |
 | Save/Load State | Save or load the game state in one of five slots or the quick save slot, and switch automatic saving on exit and loading on start on or off. In-game only. |
-| Screen Mode | Cycle the screen modes: 1:1 or 8:7 pixel aspect ratio, each with or without scanlines. On HSTX boards, games that use a resolution wider than 256 pixels are always shown 1:1. On the [Fruit Jam Touch Deck](#fruit-jam-touch-deck) the views Original, 8:7 and Full width are offered instead. |
+| Screen Mode | Cycle the screen modes: 1:1 or 8:7 pixel aspect ratio, each with or without scanlines. On HSTX boards, games that use a resolution wider than 256 pixels are always shown 1:1. On the [Fruit Jam Touch Deck](#fruit-jam-touch-deck) and the [PicoPocket](#picopocket-and-picopocket-royale) the views Original, 8:7 and Full width are offered instead. |
 | Scanline Type | Simple or LCD style scanlines. HSTX boards only. |
 | Framerate Overlay | Show the frames per second on screen. On HSTX boards the number of video resyncs is shown next to it. |
 | Display Mode | HDMI or DVI output. HSTX boards only. |

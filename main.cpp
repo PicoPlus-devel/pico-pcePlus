@@ -16,6 +16,7 @@
 #include "ff.h"
 #include "tusb.h"
 #include "gamepad.h"
+#include "gpio_gamepad.h"
 #include "menu.h"
 #include "nespad.h"
 #include "wiipad.h"
@@ -716,12 +717,16 @@ void readInputAndMapToPCE(DWORD *pdwPad1, DWORD *pdwPad2, DWORD *pdwSystem, bool
                 strcpy(gamepadType, gp.GamePadName);
         }
 
-        int pcebuttons = (gp.buttons & io::GamePadState::Button::LEFT ? JOY_LEFT : 0) |
-                         (gp.buttons & io::GamePadState::Button::RIGHT ? JOY_RIGHT : 0) |
-                         (gp.buttons & io::GamePadState::Button::UP ? JOY_UP : 0) |
-                         (gp.buttons & io::GamePadState::Button::DOWN ? JOY_DOWN : 0) |
-                         (gp.buttons & io::GamePadState::Button::A ? JOY_A : 0) |
-                         (gp.buttons & io::GamePadState::Button::B ? JOY_B : 0) | 0;
+        // The handheld's own buttons (FRENS_GPIO_GAMEPAD, else none) are player 1's too:
+        // a pad with two game buttons in the NES layout, whatever the Button Layout.
+        const uint32_t local = (i == 0) ? io::readGpioGamePad() : 0;
+        const uint32_t buttons = gp.buttons | local;
+        int pcebuttons = (buttons & io::GamePadState::Button::LEFT ? JOY_LEFT : 0) |
+                         (buttons & io::GamePadState::Button::RIGHT ? JOY_RIGHT : 0) |
+                         (buttons & io::GamePadState::Button::UP ? JOY_UP : 0) |
+                         (buttons & io::GamePadState::Button::DOWN ? JOY_DOWN : 0) |
+                         (buttons & io::GamePadState::Button::A ? JOY_A : 0) |
+                         (buttons & io::GamePadState::Button::B ? JOY_B : 0) | 0;
 
         // gamebuttons: what the game sees. Button::B and Button::Y are the bottom and
         // left button of the pads that set snesFaceButtons.
@@ -729,16 +734,18 @@ void readInputAndMapToPCE(DWORD *pdwPad1, DWORD *pdwPad2, DWORD *pdwSystem, bool
         if (snesLayout && gp.snesFaceButtons)
         {
             gamebuttons = (pcebuttons & ~(JOY_A | JOY_B)) |
+                          (local & io::GamePadState::Button::A ? JOY_A : 0) |
+                          (local & io::GamePadState::Button::B ? JOY_B : 0) |
                           (gp.buttons & io::GamePadState::Button::B ? JOY_A : 0) |
                           (gp.buttons & io::GamePadState::Button::Y ? JOY_B : 0);
         }
 
-        int otherButtons = (gp.buttons & io::GamePadState::Button::X ? OTHER_BUTTON1 : 0) |
-                           (gp.buttons & io::GamePadState::Button::Y ? OTHER_BUTTON2 : 0) | 0;
+        int otherButtons = (buttons & io::GamePadState::Button::X ? OTHER_BUTTON1 : 0) |
+                           (buttons & io::GamePadState::Button::Y ? OTHER_BUTTON2 : 0) | 0;
 
         pcesystem[i] =
-            (gp.buttons & io::GamePadState::Button::SELECT ? JOY_SELECT : 0) |
-            (gp.buttons & io::GamePadState::Button::START ? JOY_RUN : 0) | 0;
+            (buttons & io::GamePadState::Button::SELECT ? JOY_SELECT : 0) |
+            (buttons & io::GamePadState::Button::START ? JOY_RUN : 0) | 0;
 
 #if NES_PIN_CLK != -1
         if (usbConnected)
