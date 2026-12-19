@@ -111,7 +111,7 @@ const int8_t g_settings_visibility_pce[MOPT_COUNT] = {
     [MOPT_FONT_COLOR]               = 1,                  // Font Color
     [MOPT_FONT_BACK_COLOR]          = 1,                  // Font Back Color
     [MOPT_FRUITJAM_VUMETER]         = ENABLE_VU_METER,    // VU Meter
-    [MOPT_FRUITJAM_VOLUME_CONTROL]  = (HW_CONFIG == 8 || HW_CONFIG == 19), // Fruit Jam Volume Control
+    [MOPT_VOLUME_CONTROL]           = FRENS_VOLUME_CONTROL, // Volume (DAC or PWM output)
     [MOPT_DMG_PALETTE]              = 0,                  // DMG Palette (not applicable for PCE)
     [MOPT_BORDER_MODE]              = 0,                  // Border Mode (Super Gameboy style borders not applicable for PCE)
     [MOPT_RAPID_FIRE_ON_A]          = 0,                  // Rapid Fire on A
@@ -876,16 +876,16 @@ void readInputAndMapToPCE(DWORD *pdwPad1, DWORD *pdwPad2, DWORD *pdwSystem, bool
             }
             else if (pushed & JOY_LEFT)
             {
-#if HW_CONFIG == 8 || HW_CONFIG == 19
-                settings.fruitjamVolumeLevel = std::max(-63, settings.fruitjamVolumeLevel - 1);
-                EXT_AUDIO_SETVOLUME(settings.fruitjamVolumeLevel);
+#if FRENS_VOLUME_CONTROL
+                settings.volumeLevel = std::max(FRENS_VOLUME_MIN, settings.volumeLevel - 1);
+                Frens::setVolume(settings.volumeLevel);
 #endif
             }
             else if (pushed & JOY_RIGHT)
             {
-#if HW_CONFIG == 8 || HW_CONFIG == 19
-                settings.fruitjamVolumeLevel = std::min(23, settings.fruitjamVolumeLevel + 1);
-                EXT_AUDIO_SETVOLUME(settings.fruitjamVolumeLevel);
+#if FRENS_VOLUME_CONTROL
+                settings.volumeLevel = std::min(FRENS_VOLUME_MAX, settings.volumeLevel + 1);
+                Frens::setVolume(settings.volumeLevel);
 #endif
             }
         }
