@@ -463,8 +463,13 @@ static void __not_in_flash_func(draw_sprites)(const vdc_ctx_t *ctx, const uint64
 			             + ((attr & V_FLIP) ? (16 - t - height) : t);
 
 			for (int j = 0; j <= cgx; j++) {
-				draw_sprite(P + (attr & H_FLIP ? cgx - j : j) * 16,
-				            C + j * 64, height, attr);
+				int cell = (attr & H_FLIP ? cgx - j : j) * 16;
+				// The left half of a 32 pixel wide sprite can be off-screen by up
+				// to 31 pixels, past the 16 bytes of scratch before the line. The
+				// framebuffer_top check does not catch that in a one-line buffer.
+				if (x + cell <= -16)
+					continue;
+				draw_sprite(P + cell, C + j * 64, height, attr);
 			}
 		}
 	}

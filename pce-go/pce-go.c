@@ -685,6 +685,7 @@ LoadState(const char *name)
 
 	gfx_reset(true);
 	PCE.VDC.mode_chg = 1;
+	cd_audio_flush_ring(); // the music goes on where the state was saved
 	ret = 0;
 
 _cleanup:

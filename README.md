@@ -229,7 +229,7 @@ The emulator identifies BIOS files by CRC32 and, when several are available, sel
 
 ## Metadata
 
-The emulator can display box art and a short text description for each ROM when a metadata pack is present on the SD card. With the pack installed, pressing **START** on a ROM in the file browser displays its metadata; the screensaver also shows random box art.
+The emulator can display box art and a short text description for each ROM when a metadata pack is present on the SD card. With the pack installed, the box art and details of the selected game are shown beside the list, and pressing **START** displays the full description; the screensaver also shows random box art.
 
 A metadata pack can be downloaded from the [releases page](https://github.com/PicoPlus-devel/pico-pcePlus/releases) and extracted to the root of the SD card. It is installed under:
 
@@ -238,6 +238,11 @@ A metadata pack can be downloaded from the [releases page](https://github.com/Pi
 ├── images/   (box art, named by ROM CRC32)
 └── descr/    (text descriptions, named by ROM CRC32)
 ```
+
+The pack covers HuCard, SuperGrafx and CD-ROM² games. A CD game (`.cue` or `.chd`) is looked up by its file name: use the title of the game, as in `Lords of Thunder (USA).cue`. Capitals, punctuation and anything between brackets do not matter, and many other spellings and English titles are recognized as well. Titles made for adults have a short description and no box art.
+
+The menu keeps the checksums of the games it has read in `/Metadata/PCE/romcrc.dat` (64.5 KB), so a game is read only once. The file can be deleted at any time; it is then created again.
+
 <img width="400" height="225" alt="Screenshot 2026-07-02 18-25-51" src="https://github.com/user-attachments/assets/685485d8-d882-4ec9-aaff-76de7e95920a" />
 
 ***
@@ -289,6 +294,18 @@ On boards **without** PSRAM, one entry can be tagged **[READY]**. That is the ga
 
 ***
 
+## Graphical menu
+
+![The graphical menu: list of games, game information, settings during a game and splash screen](assets/screenshots/menu.png)
+
+- The list shows the box art and details of the selected game. This requires the [metadata pack](#metadata); without it a QR code with the download link of the pack is shown. With **Box art in list** in the settings menu turned off, the list uses the full width of the screen; START still shows the game information.
+- The settings, the screens opened from them and messages open in a panel. During a game, the game remains visible around and through the panel.
+- The colors are selected with **Theme** in the settings menu: *Dark*, *Light* or *NES grey*.
+- A short tune is played with the splash screen. On HDMI and DVI it starts 4 seconds after the video signal, because a monitor needs a few seconds before it shows a picture. Any button closes the splash screen and ends the tune. The tune can be turned off with **Startup tune** in the settings menu.
+- With **Button clicks** in the settings menu, a short click is heard when a button is pressed in the menu. It is off by default.
+
+***
+
 ## Settings menu
 
 The settings menu is opened with SELECT from the file browser, or with SELECT + RUN while a game is
@@ -307,15 +324,20 @@ the order they appear on screen.
 | Framerate Overlay | Show the frames per second on screen. On HSTX boards the number of video resyncs is shown next to it. |
 | Display Mode | HDMI or DVI output. HSTX boards only. |
 | External Audio | Route audio to the I²S/line-out output instead of HDMI. Only on boards with such an output. Selecting DVI as Display Mode enables this automatically, because DVI carries no audio. |
-| Menu Font Color / Menu Font Back Color | Menu colours (0-63). The colour palette is shown while one of these two entries is selected. |
+| Theme | Colors of the [graphical menu](#graphical-menu): Dark, Light or NES grey. |
+| Box art in list | Show the box art and details of the selected game beside the list. When turned off, the list uses the full width of the screen. On by default. File browser only, not available in-game. |
+| Startup tune | Play a short tune with the splash screen. On by default. File browser only, not available in-game. |
+| Button clicks | A short click when a button is pressed in the menu. Off by default. |
 | Overscan fix in menu | For TVs that cut off the edges of the picture. **Off** (default), **Rows** leaves the top and bottom text rows of the menus blank, **Rows & columns** also leaves the first and last columns blank. The effect is shown while the setting is changed. It applies to the menus only, not to the game picture. |
 | Fruit Jam VU Meter | Let the NeoPixel LEDs follow the audio level. Fruit Jam only. |
 | Volume | Volume of the speaker or audio jack (-63 to +23 dB); START + LEFT/RIGHT changes it during a game. A short tune plays while it is selected. Fruit Jam, Feather RP2350 with the TLV320DAC3100, Olimex RP2040-PICO-PC and PicoPocket. |
 | Button Layout | The buttons a game uses as II and I. **NES** (default): B and A, the bottom and the right button on a controller with four face buttons. **SNES**: the left and the bottom button: Y and B on a SNES controller, X and A on XInput, Square and Cross on DualShock/DualSense, y and b on a Wii Classic controller. See [Controls](#controls). |
 | Overclock | Raise the CPU clock from 252 MHz to 384 MHz. The board reboots to apply the change. Required for SuperGrafx games to run at full speed with audio. HSTX boards only. File browser only, not available in-game. |
+| System info | Show the version, the board the program was built for (its name and `HW_CONFIG` number), a QR code that links to this repository, and the available space and size of the SD card, the flash memory and, when it is fitted, PSRAM. The available flash memory is the room for a game, whether or not a game is stored there. |
 | Controller Test | Show a gamepad graphic that follows the controller a button was last pressed on, plus a list of connected input sources. Useful for checking wiring and button mappings. Hold SELECT + UP for 2 seconds to exit. |
 | Enter BOOTSEL Mode | Reboot into BOOTSEL so new firmware can be flashed. |
 | USB Drive Mode | Show the SD card on a computer as a USB drive, so games can be added or removed without taking the card out. See [USB drive mode](#usb-drive-mode). File browser only, not available in-game. |
+| Reboot | Restart the board. During a game the button must be pressed twice, because progress that has not been saved is lost. Not present when running under pico-bootLoader, where **Return to boot loader** does the same. |
 
 > [!NOTE]
 > Changes are only applied when **SAVE** is selected. **CANCEL** discards them, **DEFAULT** restores the default values. Press SELECT on any setting to jump straight to the SAVE/CANCEL/DEFAULT row.
@@ -410,6 +432,11 @@ This project is licensed under the GNU General Public License v3.0. See the [LIC
 - [PicoPlusPsram](https://github.com/AndrewCapon/PicoPlusPsram) — PSRAM driver by [AndrewCapon](https://github.com/AndrewCapon).
 - [lwmem](https://github.com/MaJerle/lwmem) — lightweight memory allocator by [MaJerle](https://github.com/MaJerle).
 
+### Metadata pack
+
+- Box art of the CD-ROM² games from [libretro-thumbnails](https://github.com/libretro-thumbnails); descriptions and details from the [LaunchBox Games Database](https://gamesdb.launchbox-app.com/) and [IGDB](https://www.igdb.com/).
+- Names of the games from [Redump](http://redump.org/) and [No-Intro](https://no-intro.org/), by way of [libretro-database](https://github.com/libretro/libretro-database).
+
 ### USB and controllers
 
 - [TinyUSB](https://github.com/hathach/tinyusb) — USB host stack.
@@ -428,4 +455,4 @@ This project is licensed under the GNU General Public License v3.0. See the [LIC
 
 ### Contributions and assistance
 
-- [Anthropic Claude (Opus 4.6 and 4.7)](https://www.anthropic.com/claude/opus) assisted with the PSG rewrite, the ADPCM decoder port, CHD integration, SuperGrafx work, and general bug fixes.
+- [Anthropic Claude Opus](https://www.anthropic.com/claude/opus) assisted with the PSG rewrite, the ADPCM decoder port, CHD integration, SuperGrafx work, general bug fixes, the descriptions of some games in the metadata pack, the graphical menu with the picture and the tune of its splash screen, and the documentation.

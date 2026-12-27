@@ -168,9 +168,7 @@ typedef struct {
 
 	// Audio sector ring buffer (CD_AUDIO_RING_SECTORS * CD_RAW_SECTOR_SIZE)
 	uint8_t  *audio_ring_buf;
-	uint8_t  audio_ring_write;
 	uint8_t  audio_ring_read;
-	uint8_t  audio_ring_count;  // filled slots (0..CD_AUDIO_RING_SECTORS)
 
 	// IRQ state
 	uint8_t  irq_mask;
@@ -219,7 +217,13 @@ void cd_audio_update(void);
 // disc is mounted. Must be paired.
 void cd_sd_lock(void);
 void cd_sd_unlock(void);
+// Stops the CD-DA prefetch while core0 uses the SD card for longer (menus). When
+// it returns, core1 is not reading and does not start again until hold is false.
+void cd_audio_hold(int hold);
 int  cd_audio_generate_samples(int16_t *out, int num_samples);
+// Forget the CD-DA sectors read ahead and go on at CD.audio_cur_lba: after every jump
+void cd_audio_flush_ring(void);
+int  cd_audio_ring_level(void); // sectors read ahead
 
 // Diagnostics: cumulative CD-DA ring underrun count (see CD_AUDIO_DIAG)
 extern volatile uint32_t cd_audio_underruns;
