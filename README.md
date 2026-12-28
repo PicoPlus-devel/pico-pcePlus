@@ -301,7 +301,8 @@ On boards **without** PSRAM, one entry can be tagged **[READY]**. That is the ga
 - The list shows the box art and details of the selected game. This requires the [metadata pack](#metadata); without it a QR code with the download link of the pack is shown. With **Box art in list** in the settings menu turned off, the list uses the full width of the screen; START still shows the game information.
 - The settings, the screens opened from them and messages open in a panel. During a game, the game remains visible around and through the panel.
 - The colors are selected with **Theme** in the settings menu: *Dark*, *Light* or *NES grey*.
-- A short tune is played with the splash screen. On HDMI and DVI it starts 4 seconds after the video signal, because a monitor needs a few seconds before it shows a picture. Any button closes the splash screen and ends the tune. The tune can be turned off with **Startup tune** in the settings menu.
+- The picture of the splash screen shows a game playing on the television: a title screen and a few seconds of the game, repeated for as long as the splash screen is shown.
+- A short tune is played with the splash screen, and the line under the title ends in a firework on its last chord. After that the title changes color. The menu then opens as a circle from the firework. On HDMI and DVI the tune starts 4 seconds after the video signal, because a monitor needs a few seconds before it shows a picture. Any button closes the splash screen and ends the tune. The tune can be turned off with **Startup tune** in the settings menu.
 - With **Button clicks** in the settings menu, a short click is heard when a button is pressed in the menu. It is off by default.
 
 ***
@@ -326,14 +327,14 @@ the order they appear on screen.
 | External Audio | Route audio to the I²S/line-out output instead of HDMI. Only on boards with such an output. Selecting DVI as Display Mode enables this automatically, because DVI carries no audio. |
 | Theme | Colors of the [graphical menu](#graphical-menu): Dark, Light or NES grey. |
 | Box art in list | Show the box art and details of the selected game beside the list. When turned off, the list uses the full width of the screen. On by default. File browser only, not available in-game. |
-| Startup tune | Play a short tune with the splash screen. On by default. File browser only, not available in-game. |
+| Startup tune | Play a short tune with the splash screen. On by default. |
 | Button clicks | A short click when a button is pressed in the menu. Off by default. |
 | Overscan fix in menu | For TVs that cut off the edges of the picture. **Off** (default), **Rows** leaves the top and bottom text rows of the menus blank, **Rows & columns** also leaves the first and last columns blank. The effect is shown while the setting is changed. It applies to the menus only, not to the game picture. |
 | Fruit Jam VU Meter | Let the NeoPixel LEDs follow the audio level. Fruit Jam only. |
 | Volume | Volume of the speaker or audio jack (-63 to +23 dB); START + LEFT/RIGHT changes it during a game. A short tune plays while it is selected. Fruit Jam, Feather RP2350 with the TLV320DAC3100, Olimex RP2040-PICO-PC and PicoPocket. |
 | Button Layout | The buttons a game uses as II and I. **NES** (default): B and A, the bottom and the right button on a controller with four face buttons. **SNES**: the left and the bottom button: Y and B on a SNES controller, X and A on XInput, Square and Cross on DualShock/DualSense, y and b on a Wii Classic controller. See [Controls](#controls). |
 | Overclock | Raise the CPU clock from 252 MHz to 384 MHz. The board reboots to apply the change. Required for SuperGrafx games to run at full speed with audio. HSTX boards only. File browser only, not available in-game. |
-| System info | Show the version, the board the program was built for (its name and `HW_CONFIG` number), a QR code that links to this repository, and the available space and size of the SD card, the flash memory and, when it is fitted, PSRAM. The available flash memory is the room for a game, whether or not a game is stored there. |
+| System info | Show the version, the board the program was built for (its name and `HW_CONFIG` number), a QR code that links to this repository, and the available space and size of the SD card, the flash memory, the internal SRAM and, when it is fitted, PSRAM. The available flash memory is the room for a game, whether or not a game is stored there. |
 | Controller Test | Show a gamepad graphic that follows the controller a button was last pressed on, plus a list of connected input sources. Useful for checking wiring and button mappings. Hold SELECT + UP for 2 seconds to exit. |
 | Enter BOOTSEL Mode | Reboot into BOOTSEL so new firmware can be flashed. |
 | USB Drive Mode | Show the SD card on a computer as a USB drive, so games can be added or removed without taking the card out. See [USB drive mode](#usb-drive-mode). File browser only, not available in-game. |
