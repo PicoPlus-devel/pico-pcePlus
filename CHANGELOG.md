@@ -45,6 +45,7 @@ See [Graphical menu](https://github.com/PicoPlus-devel/pico-pcePlus/blob/main/RE
 - PicoPocket: the controller test in the settings menu shows the built-in buttons, and SELECT + UP leaves it. Before, it did not react and the board had to be switched off.
 - PicoPocket with a Pico 2: the sound no longer drops out for a moment every few seconds.
 - RP2350 boards: the sound of a WAV file played in the menu no longer has a very short gap every six seconds.
+- When the board was reset while it read the SD card, the card was sometimes not found until the next reset.
 
 # v0.11
 
