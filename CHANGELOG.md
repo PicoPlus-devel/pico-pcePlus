@@ -19,6 +19,8 @@ Besides HDMI, LCD screens are supported, starting with the Fruit Jam Touch Deck 
 
 The menu is now graphical. The buttons work as before.
 
+![The graphical menu: list of games, game information, settings during a game and splash screen](https://github.com/PicoPlus-devel/pico-pcePlus/raw/main/assets/screenshots/menu.png)
+
 - **Game list.** The box art, genre, year, developer, rating and number of players of the selected game are shown beside the list. This needs the [metadata pack](https://github.com/PicoPlus-devel/pico-pcePlus/releases/latest/download/PCEMetadata.zip) on the SD card; without it, a QR code leads to the download. With *Box art in list* turned off in the settings menu, the list uses the full width of the screen.
 - **More games in the metadata pack.** The pack now has box art and descriptions for 454 CD-ROM² titles, and for more HuCard games. CD games are recognized by their file name, see [Metadata](https://github.com/PicoPlus-devel/pico-pcePlus/blob/main/README.md#metadata). Download the pack again to get them.
 - **Game information.** START shows the box art with the full description, which can now be scrolled.
