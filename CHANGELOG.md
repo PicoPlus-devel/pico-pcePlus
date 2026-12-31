@@ -1,6 +1,6 @@
 # CHANGELOG
 
-**v0.12** adds a graphical menu, with the box art and details of the selected game beside the list, settings that open over the running game, three color themes and a splash screen with a tune.
+**v1.0** adds a graphical menu, with the box art and details of the selected game beside the list, settings that open over the running game, three color themes and a splash screen with a tune.
 
 # General Info
 
@@ -13,7 +13,7 @@ Besides HDMI, LCD screens are supported, starting with the Fruit Jam Touch Deck 
 > [!IMPORTANT]
 > An **RP2350** board is required. The original RP2040 (Pico 1) is not supported.
 
-# v0.12
+# v1.0
 
 ## What's new
 
