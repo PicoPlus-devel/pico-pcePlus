@@ -15,6 +15,39 @@ This project is part of a family of Raspberry Pi Pico emulator projects:
 - Game Boy / Game Boy Color: [pico-peanutGB](https://github.com/PicoPlus-devel/pico-peanutGB)
 - Sega Mega Drive / Genesis: [pico-genesisPlus](https://github.com/PicoPlus-devel/pico-genesisPlus)
 
+## Screenshots
+
+<table>
+  <tr>
+    <td><img width="400" alt="The list of games, with the box art and details of Akumajou Dracula X - Chi no Rondo beside it" src="assets/screenshots/list.png" /></td>
+    <td><img width="400" alt="The settings menu over a running game" src="assets/screenshots/settings.png" /></td>
+  </tr>
+  <tr>
+    <td align="center">Game list with box art</td>
+    <td align="center">Settings over the running game</td>
+  </tr>
+  <tr>
+    <td><img width="400" alt="The splash screen, with a game playing on a television" src="assets/screenshots/splash.png" /></td>
+    <td><img width="400" alt="Akumajou Dracula X - Chi no Rondo on the emulator" src="assets/screenshots/game.png" /></td>
+  </tr>
+  <tr>
+    <td align="center">Splash screen</td>
+    <td align="center">Akumajou Dracula X - Chi no Rondo</td>
+  </tr>
+</table>
+
+The menu is described under [Graphical menu](#graphical-menu).
+
+***
+
+## Getting started
+
+1. **Choose a configuration.** [Possible configurations](#possible-configurations) lists the supported boards, with the file name for each and a link to its setup instructions. CD-ROM² and SuperGrafx games need a board with PSRAM.
+2. **Flash the emulator.** Download the `.uf2` for your configuration from the [Releases](https://github.com/PicoPlus-devel/pico-pcePlus/releases/latest) page; the table at the end of that page gives the file name for each board. Hold BOOTSEL, connect the board over USB, and copy the `.uf2` onto the `RP2350` drive that appears.
+3. **Prepare the SD card.** Format a microSD card as FAT32 (recommended) or exFAT. Copy the HuCard games (`.pce`) to `/roms/PCE` and the CD games to `/roms/PCE/CD`. Subfolders are supported. CD games need a BIOS file in `/bios/` as well; see [CD-ROM² BIOS](#cd-rom-bios). The games and the BIOS are not part of this project, and holding the rights to them is the user's responsibility.
+4. **Add metadata (optional).** The metadata pack adds box art and information about the games; see [Metadata](#metadata).
+5. **Play.** Insert the card, connect a controller and power on the board. In the menu, **UP** and **DOWN** choose a game, **A** starts it, **START** shows information about it, and **SELECT** opens the settings menu. During a game, **SELECT** + **START** (RUN) opens the settings menu, which also has the entry to quit the game. Quit a CD game before switching off the board: its saves are written to the SD card at that moment. The last 20 games that were started are kept in a [recently played list](#recently-played-games), one button press away in the menu.
+
 ***
 
 ## What it emulates
@@ -48,16 +81,6 @@ Each disc image (and its associated tracks for CUE/BIN) should be placed in its 
 
 > **Note on SD card speed:** CD playback is sensitive to SD card speed, especially when using CHD images that must be decompressed in real time. v0.2 reduced the impact considerably, but a slow or aging card can still cause occasional stutter or audio glitches; a faster card resolves it.
 
-### Setup Overview
-
-1. Prepare an SD card formatted as FAT32 or exFAT
-2. Transfer ROM files to the card, preferably in /roms/PCE and CD games in /roms/PCE/CD (subdirectory organization is supported).
-3. Optionally include [metadata files](#metadata) for game information
-4. Insert the SD card into the device
-5. Use the menu to browse, select, and play games. Save data is automatically persisted to the SD card. The last 20 games that were started are kept in a [recently played list](#recently-played-games), one button press away in the menu.
-
-***
-
 ## Known issues
 
 - **Ginga Fukei Densetsu Sapphire** stutters during gameplay: the picture updates at
@@ -89,6 +112,29 @@ The Adafruit Fruit Jam can also be used with the [Fruit Jam Touch Deck 2.8"](htt
 The emulator also runs on the PicoPocket and PicoPocket Royale handhelds, with their own display, buttons and speaker; see [PicoPocket and PicoPocket Royale](#picopocket-and-picopocket-royale).
 
 A board and its breakouts can also be built into a finished little console on one of the [custom PCBs](#custom-pcbs).
+
+### Possible configurations
+
+The binaries are on the [Releases](https://github.com/PicoPlus-devel/pico-pcePlus/releases/latest) page.
+
+| Configuration | Binary | Setup |
+| --- | --- | --- |
+| Adafruit Fruit Jam | `picopcePlus_AdafruitFruitJam_arm_piousb.uf2` | [Setup](https://github.com/PicoPlus-devel/pico-infonesPlus#adafruit-fruit-jam) |
+| Adafruit Fruit Jam with the Fruit Jam Touch Deck 2.8" | `picopcePlus_AdafruitFruitJamTouchDeck_arm_piousb.uf2` | [Fruit Jam Touch Deck](#fruit-jam-touch-deck) |
+| Adafruit Metro RP2350 | `picopcePlus_AdafruitMetroRP2350_arm.uf2` | [Setup](https://github.com/PicoPlus-devel/pico-infonesPlus#adafruit-metro-rp2350) |
+| [Adafruit Feather RP2350](https://www.adafruit.com/product/6130) with HSTX Port, a TLV320DAC3100 I2S DAC and a microSD breakout | `picopcePlus_AdafruitFeatherRP2350_TLV320DAC3100_arm_piousb.uf2` | — |
+| Adafruit DVI Breakout and microSD breakout on a breadboard, or the [PicoNES PCB](#picones-pcb), with a Raspberry Pi Pico 2, Pico 2 W or Pimoroni Pico Plus 2 | `picopcePlus_AdafruitDVISD_pico2_arm.uf2` | [Breadboard](https://github.com/PicoPlus-devel/pico-infonesPlus#raspberry-pi-pico-or-pico-2-setup-with-adafruit-hardware-and-breadboard), [PCB](https://github.com/PicoPlus-devel/pico-infonesPlus#pcb-with-raspberry-pi-pico-or-pico-2-and-pimoroni-pico-plus-2) |
+| Pimoroni Pico DV Demo Base with a Raspberry Pi Pico 2, Pico 2 W or Pimoroni Pico Plus 2 | `picopcePlus_PimoroniDVI_pico2_arm.uf2` | [Setup](https://github.com/PicoPlus-devel/pico-infonesPlus#raspberry-pi-pico-or-pico-2-setup-for-pimoroni-pico-dv-demo-base) |
+| Waveshare RP2350-PiZero | `picopcePlus_WaveShareRP2350PiZero_arm_piousb.uf2` | [Setup](https://github.com/PicoPlus-devel/pico-infonesPlus#waveshare-rp2040rp2350-pizero-development-board) |
+| PCB for the Waveshare RP2350-PiZero, designed by Liu Szuping | `picopcePlus_WaveShareRP2350PiZeroLiuPCB_arm_piousb.uf2` | [Setup](https://github.com/PicoPlus-devel/pico-infonesPlus#pcb-with-waveshare-rp2350-pizero) |
+| Waveshare RP2350-Zero on the [PicoNES Mini PCB](#picones-mini-pcb) | `picopcePlus_WaveShareRP2350ZeroWithPCB_arm.uf2` | [Setup](https://github.com/PicoPlus-devel/pico-infonesPlus#pcb-with-waveshare-rp2040rp2350-zero) |
+| Waveshare RP2350-USB-A on the [PicoNES Micro PCB](#picones-micro-pcb) | `picopcePlus_WaveShare2350USBA_arm_piousb.uf2` | [Setup](https://github.com/PicoPlus-devel/pico-infonesPlus#pcb-with-waveshare-rp2350-usb-a) |
+| PicoPocket and PicoPocket Royale handhelds with a Raspberry Pi Pico 2 | `picopcePlus_PicoPocket_arm.uf2` | [PicoPocket](#picopocket-and-picopocket-royale) |
+| Olimex RP2040-PICO-PC with a Raspberry Pi Pico 2 | `picopcePlus_OlimexPicoPC_arm.uf2` | [Setup](https://github.com/PicoPlus-devel/pico-infonesPlus#olimex-rp2040-pico-pc) |
+| Pico Computer 3 | `picopcePlus_PicoComputer3_arm.uf2` | [Setup](https://github.com/PicoPlus-devel/pico-infonesPlus#pico-computer-3) |
+| SpotPear HDMI with a Raspberry Pi Pico 2 or Pico 2 W | `picopcePlus_SpotpearHDMI_pico2_arm.uf2` | [Spotpear](https://spotpear.com/index/product/detail/id/1207.html) |
+| Murmulator M1 with a Raspberry Pi Pico 2 or Pico 2 W | `picopcePlus_MurmulatorM1_pico2_arm.uf2` | [murmulator.ru](https://murmulator.ru) |
+| Murmulator M2 | `picopcePlus_MurmulatorM2_arm.uf2` | [murmulator.ru](https://murmulator.ru) |
 
 ***
 
@@ -243,7 +289,7 @@ The pack covers HuCard, SuperGrafx and CD-ROM² games. A CD game (`.cue` or `.ch
 
 The menu keeps the checksums of the games it has read in `/Metadata/PCE/romcrc.dat` (64.5 KB), so a game is read only once. The file can be deleted at any time; it is then created again.
 
-<img width="400" height="225" alt="Screenshot 2026-07-02 18-25-51" src="https://github.com/user-attachments/assets/685485d8-d882-4ec9-aaff-76de7e95920a" />
+<img src="assets/screenshots/info.png" width="640" alt="Box art, details and the description of Akumajou Dracula X - Chi no Rondo on the information screen">
 
 ***
 
