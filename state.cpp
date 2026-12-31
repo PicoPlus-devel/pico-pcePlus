@@ -134,6 +134,8 @@ int Emulator_LoadState(const char *path)
 
     gfx_reset(true);
     PCE.VDC.mode_chg = 1;
+    // The music goes on where the state was saved, not with what was read ahead before.
+    cd_audio_flush_ring();
 
     cd_sd_unlock();
 

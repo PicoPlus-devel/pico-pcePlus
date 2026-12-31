@@ -28,6 +28,9 @@ static char current_bin_name[CD_BIN_NAME_MAX];
 static FIL *audio_fil = NULL;
 static char audio_bin_name[CD_BIN_NAME_MAX];
 
+// Set when a game starts a voice (ADPCM), also while one is still playing
+static bool adpcm_new_voice;
+
 // C-side allocator wrappers from pico_shared/FrensHelpers.cpp. They route to
 // PSRAM via lwmem when available and fall back to plain malloc otherwise.
 extern void *frens_f_malloc(size_t size);
@@ -231,9 +234,7 @@ cd_reset(void)
 	CD.audio_cur_lba = 0;
 	CD.audio_cur_sample = 0;
 	CD.audio_end_mode = 0;
-	CD.audio_ring_write = 0;
-	CD.audio_ring_read = 0;
-	CD.audio_ring_count = 0;
+	cd_audio_flush_ring();
 	CD.read_right_channel = false;
 	CD.audio_sample_latch = 0;
 	CD.irq_status = 0;
@@ -900,14 +901,12 @@ static int read_sector(uint32_t lba)
 		return 0;
 	}
 
-	if (open_bin_for_track(idx) != 0) return -1;
-
 	uint32_t raw = t->sector_size ? CD_RAW_SECTOR_SIZE : CD_SECTOR_SIZE;
 	uint64_t off = t->bin_offset + (uint64_t)(lba - t->lba_start) * raw;
 	if (raw == CD_RAW_SECTOR_SIZE) off += 16;
 
 	mutex_enter_blocking(&sd_mutex);
-	int ok = (f_lseek(bin_fil, off) == FR_OK);
+	int ok = (open_bin_for_track(idx) == 0 && f_lseek(bin_fil, off) == FR_OK);
 	UINT br = 0;
 	if (ok)
 		ok = (f_read(bin_fil, CD.sector_buf, CD_SECTOR_SIZE, &br) == FR_OK
@@ -924,7 +923,6 @@ static void cdc_enter_phase(cdc_phase_t phase);
 static void cdc_set_good_status(void);
 static void cdc_update_irqs(void);
 static uint32_t parse_audio_lba(const uint8_t *cmd);
-static void cd_audio_flush_ring(void);
 
 static void cdc_data_in(const uint8_t *data, uint32_t len)
 {
@@ -1841,6 +1839,7 @@ cd_write(uint16_t addr, uint8_t val)
 			CD.adpcm_nibble = 0;
 			CD.adpcm_resample_acc = 0;
 			CD.adpcm_playing = (CD.adpcm_play_len > 0) ? 1 : 0;
+			adpcm_new_voice = true;
 			adpcm_set_end_reached(false);
 		}
 		if (val & 0x80) {
@@ -2042,23 +2041,46 @@ static int16_t adpcm_decode_one(void)
 	return (int16_t)(((int)CD.adpcm_cur_output - 2048) * 10);
 }
 
+// The last two decoded samples, for the interpolation, and what is left of the output level of a
+// voice that stopped or was started again. That level fades out in about 15 ms; dropped at
+// once it is a pop.
+static int adpcm_prev, adpcm_cur, adpcm_tail, adpcm_out;
+
 bool
 cd_adpcm_generate_samples(int16_t *out, int num_samples, int host_rate)
 {
-	if (!CD.adpcm_playing || !CD.adpcm_ram || host_rate <= 0)
+	if (!CD.adpcm_ram || host_rate <= 0)
+		return false;
+	if (!CD.adpcm_playing || adpcm_new_voice) {
+		adpcm_tail += adpcm_out;
+		adpcm_prev = adpcm_cur = adpcm_out = 0;
+		adpcm_new_voice = false;
+	}
+	if (!CD.adpcm_playing && adpcm_tail == 0)
 		return false;
 
 	int denom = 16 - (CD.adpcm_rate & 0x0F);
 	if (denom <= 0) denom = 1;
 	uint32_t freq = 32000u / (uint32_t)denom;   // ADPCM native sample rate
 
-	int16_t cur = (int16_t)(((int)CD.adpcm_cur_output - 2048) * 10);
 	for (int i = 0; i < num_samples; i++) {
-		CD.adpcm_resample_acc += freq;
-		while (CD.adpcm_resample_acc >= (uint32_t)host_rate) {
-			CD.adpcm_resample_acc -= (uint32_t)host_rate;
-			cur = adpcm_decode_one();
+		if (CD.adpcm_playing) {
+			CD.adpcm_resample_acc += freq;
+			while (CD.adpcm_resample_acc >= (uint32_t)host_rate) {
+				CD.adpcm_resample_acc -= (uint32_t)host_rate;
+				adpcm_prev = adpcm_cur;
+				adpcm_cur = adpcm_decode_one();
+			}
+			// A straight line between the samples: voices run at 8-16 kHz, and as plain steps
+			// they crackle.
+			int frac = (int)((CD.adpcm_resample_acc << 8) / (uint32_t)host_rate);
+			adpcm_out = adpcm_prev + (((adpcm_cur - adpcm_prev) * frac) >> 8);
+		} else if (adpcm_out) { // the voice ended in this frame
+			adpcm_tail += adpcm_out;
+			adpcm_prev = adpcm_cur = adpcm_out = 0;
 		}
+		int cur = adpcm_out + adpcm_tail;
+		adpcm_tail = adpcm_tail * 127 / 128;
 		int32_t l = (int32_t)out[i * 2]     + cur;
 		int32_t r = (int32_t)out[i * 2 + 1] + cur;
 		out[i * 2]     = (int16_t)(l > 32767 ? 32767 : l < -32768 ? -32768 : l);
@@ -2071,6 +2093,8 @@ cd_adpcm_generate_samples(int16_t *out, int num_samples, int host_rate)
 // CD Audio playback
 // ---------------------------------------------------------------------------
 
+static uint32_t audio_next_file_off = 0xFFFFFFFF; // where audio_fil stands
+
 static int open_bin_for_audio(int idx)
 {
 	cd_track_t *t = &CD.tracks[idx];
@@ -2082,6 +2106,7 @@ static int open_bin_for_audio(int idx)
 		audio_fil = frens_f_malloc(sizeof(FIL));
 		if (!audio_fil) return -1;
 	}
+	audio_next_file_off = 0xFFFFFFFF;
 	static char path[256];
 	snprintf(path, sizeof(path), "%s%s", CD.cue_dir, t->bin_name);
 	if (f_open(audio_fil, path, FA_READ) != FR_OK) {
@@ -2201,14 +2226,35 @@ void cd_get_and_clear_io_hotspots(uint8_t *out_addr, uint32_t *out_count, int n)
 #endif
 }
 
-static uint32_t audio_next_file_off = 0xFFFFFFFF;
+// Only changed and tested with sd_mutex held
+static int audio_hold = 0;
 
-static void cd_audio_flush_ring(void)
+void
+cd_audio_hold(int hold)
 {
-	CD.audio_ring_write = 0;
+	cd_sd_lock();
+	audio_hold = hold;
+	cd_sd_unlock();
+}
+
+// The ring's filled sectors (bits 0-7), and a number that changes with every flush (bits 8-31). One
+// word, as one core plays while the other one reads the disc: a sector that was being read during a
+// flush is then not added. The reading side keeps its own position (fill_*) and takes CD.audio_cur_lba
+// only after a flush. It used to work out its position as audio_cur_lba + count, and when the playing
+// side was just between changing the one and the other, it read a sector twice and skipped the next.
+static uint32_t audio_ring_state = 0;
+
+int
+cd_audio_ring_level(void)
+{
+	return __atomic_load_n(&audio_ring_state, __ATOMIC_ACQUIRE) & 0xFF;
+}
+
+void
+cd_audio_flush_ring(void)
+{
 	CD.audio_ring_read = 0;
-	CD.audio_ring_count = 0;
-	audio_next_file_off = 0xFFFFFFFF;
+	__atomic_store_n(&audio_ring_state, (audio_ring_state & ~0xFFu) + 0x100, __ATOMIC_RELEASE);
 }
 
 void
@@ -2219,11 +2265,19 @@ cd_audio_update(void)
 	if (!CD.audio_ring_buf)
 		return;
 
-	int reads = 0;
-	while (__atomic_load_n(&CD.audio_ring_count, __ATOMIC_ACQUIRE) < CD_AUDIO_RING_SECTORS
-	       && reads < 2) {
-		uint32_t next_lba = CD.audio_cur_lba
-		                  + __atomic_load_n(&CD.audio_ring_count, __ATOMIC_ACQUIRE);
+	static uint32_t fill_flush = 0xFFFFFFFF; // the flush that fill_lba and fill_slot count from
+	static uint32_t fill_lba, fill_slot;
+
+	for (int reads = 0; reads < 2; reads++) {
+		uint32_t state = __atomic_load_n(&audio_ring_state, __ATOMIC_ACQUIRE);
+		if ((state & 0xFF) >= CD_AUDIO_RING_SECTORS)
+			break;
+		if ((state >> 8) != fill_flush) {
+			fill_flush = state >> 8;
+			fill_lba = CD.audio_cur_lba;
+			fill_slot = 0;
+		}
+		uint32_t next_lba = fill_lba;
 		if (next_lba >= CD.audio_end_lba)
 			break;
 
@@ -2232,7 +2286,7 @@ cd_audio_update(void)
 			break;
 
 		cd_track_t *t = &CD.tracks[idx];
-		uint8_t *dst = &CD.audio_ring_buf[CD.audio_ring_write * CD_RAW_SECTOR_SIZE];
+		uint8_t *dst = &CD.audio_ring_buf[fill_slot * CD_RAW_SECTOR_SIZE];
 		int ok = 0;
 
 		if (CD.is_chd) {
@@ -2249,6 +2303,10 @@ cd_audio_update(void)
 			// on the next loop iteration is preferable.
 			if (!mutex_try_enter(&sd_mutex, NULL))
 				break;
+			if (audio_hold) {
+				mutex_exit(&sd_mutex);
+				break;
+			}
 			ok = (cd_chd_read_raw_sector(next_lba, dst) == 0);
 			mutex_exit(&sd_mutex);
 			if (!ok) break;
@@ -2258,7 +2316,7 @@ cd_audio_update(void)
 			             + (uint64_t)(next_lba - t->lba_start) * CD_RAW_SECTOR_SIZE;
 
 			mutex_enter_blocking(&sd_mutex);
-			if (open_bin_for_audio(idx) != 0) {
+			if (audio_hold || open_bin_for_audio(idx) != 0) {
 				mutex_exit(&sd_mutex);
 				break;
 			}
@@ -2277,9 +2335,16 @@ cd_audio_update(void)
 			audio_next_file_off = off + CD_RAW_SECTOR_SIZE;
 		}
 
-		CD.audio_ring_write = (CD.audio_ring_write + 1) & CD_AUDIO_RING_MASK;
-		__atomic_add_fetch(&CD.audio_ring_count, 1, __ATOMIC_RELEASE);
-		reads++;
+		// Add it, unless the ring was flushed meanwhile
+		state = __atomic_load_n(&audio_ring_state, __ATOMIC_RELAXED);
+		while ((state >> 8) == fill_flush) {
+			if (__atomic_compare_exchange_n(&audio_ring_state, &state, state + 1, true,
+			                                __ATOMIC_RELEASE, __ATOMIC_RELAXED)) {
+				fill_slot = (fill_slot + 1) & CD_AUDIO_RING_MASK;
+				fill_lba++;
+				break;
+			}
+		}
 	}
 }
 
@@ -2291,7 +2356,7 @@ cd_audio_generate_samples(int16_t *out, int num_samples)
 
 	int generated = 0;
 	while (generated < num_samples) {
-		if (__atomic_load_n(&CD.audio_ring_count, __ATOMIC_ACQUIRE) == 0) {
+		if (cd_audio_ring_level() == 0) {
 			cd_audio_underruns++;
 			memset(out + generated * 2, 0, (num_samples - generated) * 4);
 			break;
@@ -2311,7 +2376,7 @@ cd_audio_generate_samples(int16_t *out, int num_samples)
 		if (CD.audio_cur_sample >= 588) {
 			CD.audio_cur_sample = 0;
 			CD.audio_ring_read = (CD.audio_ring_read + 1) & CD_AUDIO_RING_MASK;
-			__atomic_sub_fetch(&CD.audio_ring_count, 1, __ATOMIC_RELEASE);
+			__atomic_sub_fetch(&audio_ring_state, 1, __ATOMIC_RELEASE);
 			CD.audio_cur_lba++;
 
 			if (CD.audio_cur_lba >= CD.audio_end_lba) {

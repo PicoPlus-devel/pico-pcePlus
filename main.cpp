@@ -84,6 +84,18 @@ static uint8_t pce_line_buffer_storage[XBUF_WIDTH + 64];
 static uint8_t *const pce_line_buffer = pce_line_buffer_storage + 16;
 int osd_gfx_render_line = 0;
 
+// core1 reads CD audio from the SD card during a CD game, and FatFs allows one user at a time.
+// Holds that back while core0 works with files: a menu, or saving the settings.
+struct CdAudioHold
+{
+#if PICO_RP2350
+    CdAudioHold() { cd_audio_hold(1); }
+    ~CdAudioHold() { cd_audio_hold(0); }
+#else
+    CdAudioHold() {}
+#endif
+};
+
 // Lookup table: 8-bit palette index -> RGB555 (HSTX) or RGB444 (DVI)
 static uint16_t paletteLUT[256];
 
@@ -195,8 +207,6 @@ static int __not_in_flash_func(advance_samples_this_frame)(void)
     return n;  // ~737 or 738 per call; averages 737.143
 }
 
-#define AUDIO_SAMPLES_PER_SCANLINE 4
-
 // pce-go internal cycles per frame: 263 scanlines * cycles_per_line (113).
 #define PCE_CYCLES_PER_FRAME (263 * 113)
 
@@ -297,6 +307,9 @@ static int16_t *cd_audio_buffer = nullptr;
 // ring, HDMI data-island queue, I2S ring) plus the underrun delta. The
 // buffer whose minimum approaches zero around an audible crackle is the
 // one to fix. Compile with -DCD_AUDIO_DIAG=1; default off.
+// HSTX boards, for every second of a game, in two lines that fit the UART's FIFO and so delay nothing:
+// "A r<CD-DA ring> q<sound queued, ms/10> u<HDMI packets missed> k<pictures without a new frame>" and
+// "B e<pce_run> p<sending the sound> b<all work of a frame> (longest, us) s<frames not drawn> t<I2S ran dry>".
 #ifndef CD_AUDIO_DIAG
 #define CD_AUDIO_DIAG 0
 #endif
@@ -304,6 +317,54 @@ static int16_t *cd_audio_buffer = nullptr;
 #if USE_I2S_AUDIO
 extern "C" int audio_i2s_get_fill_permille();
 #endif
+#if HSTX
+static uint32_t diagRunUs, diagPushUs, diagBusyUs, diagSkips;
+static int soundQueued(bool routeToExtAudio);
+static void __not_in_flash_func(cdAudioDiagTick)()
+{
+    static uint32_t minRing = UINT32_MAX, ticks0 = 0;
+    static int minQueue = INT32_MAX, frames = 0, stalls = 0;
+#if EXT_AUDIO_IS_ENABLED
+    const bool ext = settings.flags.useExtAudio == 1 || Frens::isHeadPhoneJackConnected();
+#else
+    const bool ext = false;
+#endif
+    if (CD.audio_status == 0 && (uint32_t)cd_audio_ring_level() < minRing)
+        minRing = cd_audio_ring_level();
+    minQueue = std::min(minQueue, soundQueued(ext));
+#if USE_I2S_AUDIO
+    // The state machine that drives the I2S clock pins: did it wait for data?
+    PIO pio = __CONCAT(pio, PICO_AUDIO_I2S_PIO);
+    for (uint sm = 0; sm < 4; sm++)
+    {
+        uint base = (pio->sm[sm].pinctrl & PIO_SM0_PINCTRL_SIDESET_BASE_BITS) >> PIO_SM0_PINCTRL_SIDESET_BASE_LSB;
+        uint32_t bit = 1u << (PIO_FDEBUG_TXSTALL_LSB + sm);
+        if (base + pio_get_gpio_base(pio) == PICO_AUDIO_I2S_CLOCK_PIN_BASE && (pio->fdebug & bit))
+        {
+            stalls++;
+            pio->fdebug = bit;
+        }
+    }
+#endif
+    frames++;
+    if (frames == 30)
+    {
+        printf("B e%lu p%lu b%lu s%lu t%d\n", (unsigned long)diagRunUs, (unsigned long)diagPushUs,
+               (unsigned long)diagBusyUs, (unsigned long)diagSkips, stalls);
+        diagRunUs = diagPushUs = diagBusyUs = diagSkips = 0;
+        stalls = 0;
+    }
+    if (frames < 60)
+        return;
+    uint32_t ticks = hstx_getframecounter();
+    printf("A r%d q%d u%lu k%d\n", minRing == UINT32_MAX ? -1 : (int)minRing, minQueue * 100 / 441,
+           (unsigned long)hstx_di_queue_get_underrun_delta(), (int)(ticks - ticks0) - 60);
+    ticks0 = ticks;
+    minRing = UINT32_MAX;
+    minQueue = INT32_MAX;
+    frames = 0;
+}
+#else
 static void __not_in_flash_func(cdAudioDiagTick)()
 {
     static uint32_t min_cdring = UINT32_MAX, min_di = UINT32_MAX;
@@ -316,12 +377,8 @@ static void __not_in_flash_func(cdAudioDiagTick)()
         return;
     if (CD.audio_status == 0)
         played = true;
-    uint32_t rc = CD.audio_ring_count;
+    uint32_t rc = cd_audio_ring_level();
     if (rc < min_cdring) min_cdring = rc;
-#if HSTX
-    uint32_t di = hstx_di_queue_get_level();
-    if (di < min_di) min_di = di;
-#endif
 #if USE_I2S_AUDIO
     int fp = audio_i2s_get_fill_permille();
     if (fp < min_i2s) min_i2s = fp;
@@ -342,6 +399,7 @@ static void __not_in_flash_func(cdAudioDiagTick)()
     min_di = UINT32_MAX;
     min_i2s = INT32_MAX;
 }
+#endif
 #endif
 
 #if !HSTX && PICO_RP2350
@@ -369,7 +427,53 @@ static int __not_in_flash_func(cdAudioFillPermille)()
 }
 #endif
 
-// Per-frame: push audio, clear display borders, render FPS overlay.
+#if HSTX
+// Samples waiting to be played: in the ring of the I2S DAC or in the HDMI queue
+static int __not_in_flash_func(soundQueued)(bool routeToExtAudio)
+{
+#if USE_I2S_AUDIO
+    if (routeToExtAudio || FRENS_LCD)
+        return I2S_AUDIO_RING_SIZE - 1 - EXT_AUDIO_GET_FREE();
+#endif
+#if FRENS_HDMI
+    if (!routeToExtAudio)
+        return (int)hstx_di_queue_get_level() * 4;
+#endif
+    return INT32_MAX; // unknown
+}
+
+// The frame's sound, sent right after PaceFrames60fps() and so at the same moment of every frame.
+// Sent as soon as the frame was emulated, that moment moved with the work a frame takes. The queue
+// has little room for that: the game runs at 59.83 fps on a 60 Hz picture, so every 5.7 s a frame
+// lasts two pictures, and the queue ran empty or over.
+static void __not_in_flash_func(pushAudioHstx)()
+{
+#if EXT_AUDIO_IS_ENABLED
+    const bool routeToExtAudio = settings.flags.useExtAudio == 1 || Frens::isHeadPhoneJackConnected();
+#else
+    const bool routeToExtAudio = false;
+#endif
+    // (Nearly) ran empty: the first frame, a menu, a slow frame. Begin again with 6 ms in reserve.
+    const int silence = soundQueued(routeToExtAudio) < 64 ? 256 : 0;
+    for (int i = -silence; i < pce_samples_this_frame; i++)
+    {
+        int16_t l = i < 0 ? 0 : pce_audio_buffer[i * 2];
+        int16_t r = i < 0 ? 0 : pce_audio_buffer[i * 2 + 1];
+#if ENABLE_VU_METER
+        if (settings.flags.enableVUMeter)
+            addSampleToVUMeter(l);
+#endif
+#if EXT_AUDIO_IS_ENABLED
+        if (routeToExtAudio)
+            EXT_AUDIO_ENQUEUE_SAMPLE(l, r);
+        else
+#endif
+            hstx_push_audio_sample(l, r);
+    }
+}
+#endif
+
+// Per-frame: mix and (PicoDVI) push audio, clear display borders, render FPS overlay.
 static void __not_in_flash_func(pushAudioAndOverlay)()
 {
 #if PICO_RP2350
@@ -396,31 +500,7 @@ static void __not_in_flash_func(pushAudioAndOverlay)()
     }
 #endif
 
-    int audio_idx = 0;
-
-#if HSTX
-#if EXT_AUDIO_IS_ENABLED
-    const bool routeToExtAudio = settings.flags.useExtAudio == 1 || Frens::isHeadPhoneJackConnected();
-#endif
-    for (int y = 0; y < 240; y++)
-    {
-        for (int a = 0; a < AUDIO_SAMPLES_PER_SCANLINE && audio_idx < pce_samples_this_frame; a++, audio_idx++)
-        {
-            int16_t l = pce_audio_buffer[audio_idx * 2];
-            int16_t r = pce_audio_buffer[audio_idx * 2 + 1];
-#if ENABLE_VU_METER
-            if (settings.flags.enableVUMeter)
-                addSampleToVUMeter(l);
-#endif
-#if EXT_AUDIO_IS_ENABLED
-            if (routeToExtAudio)
-                EXT_AUDIO_ENQUEUE_SAMPLE(l, r);
-            else
-#endif
-                hstx_push_audio_sample(l, r);
-        }
-    }
-#else
+#if !HSTX // HSTX: pushAudioHstx(), after the frame's pacing
     // DVI audio (framebuffer and line-streaming paths)
 #if EXT_AUDIO_IS_ENABLED
     if (settings.flags.useExtAudio == 1 || Frens::isHeadPhoneJackConnected())
@@ -461,7 +541,7 @@ static void __not_in_flash_func(pushAudioAndOverlay)()
     }
 #endif
 
-#if CD_AUDIO_DIAG && PICO_RP2350
+#if CD_AUDIO_DIAG && PICO_RP2350 && !HSTX
     cdAudioDiagTick();
 #endif
     // FPS overlay is rendered inline in osd_gfx_lines_rendered()
@@ -494,13 +574,30 @@ extern "C" void osd_input_read(uint8_t joypads[8])
     // Input is read explicitly in the main loop
 }
 
+#if HSTX
+static uint32_t paceWaitUs = 0; // what the last frame waited in PaceFrames60fps()
+#endif
+
 static inline int ProcessAfterFrameIsRendered()
 {
     Frens::pollHeadPhoneJack();
     // Pulse-vsync wait for non-CD games (HuCards) on PicoDVI — locks to the
     // DVI's 60Hz pulse, same as before. CD games override this via the
     // audio-clock pace registered with setAudioPaceQuery.
+#if HSTX
+    uint32_t paceStartUs = time_us_32();
+#endif
     Frens::PaceFrames60fps(false, !CD.cd_attached);
+#if HSTX
+    paceWaitUs = time_us_32() - paceStartUs;
+#if CD_AUDIO_DIAG && PICO_RP2350
+    cdAudioDiagTick(); // before the new sound: the lowest level of the queue
+#endif
+    pushAudioHstx();
+#if CD_AUDIO_DIAG
+    diagPushUs = std::max(diagPushUs, time_us_32() - paceStartUs - paceWaitUs);
+#endif
+#endif
 #if NES_PIN_CLK != -1
     nespad_read_start();
 #endif
@@ -561,6 +658,9 @@ static inline int ProcessAfterFrameIsRendered()
     if (showSettings)
     {
         showSettings = false;
+        // Also for isAutoSaveStateConfigured(), which reads the card: with core1 reading music at the
+        // same moment, the card stops answering until it is initialised again.
+        CdAudioHold hold;
         int rval = showSettingsMenu(true);
         if (rval == 3)
         {
@@ -598,6 +698,7 @@ static inline int ProcessAfterFrameIsRendered()
         {
             char msg[24];
             snprintf(msg, sizeof(msg), "CRC %08X", Frens::getCrcOfLoadedRom());
+            CdAudioHold hold;
             if (showSaveStateMenu(Emulator_SaveState, Emulator_LoadState, msg, quickSaveAction) == false)
             {
                 reset = true;
@@ -811,6 +912,7 @@ void readInputAndMapToPCE(DWORD *pdwPad1, DWORD *pdwPad2, DWORD *pdwSystem, bool
         {
             if (pushedsystem & JOY_RUN)
             {
+                CdAudioHold hold;
                 FrensSettings::savesettings();
                 showSettings = true;
             }
@@ -826,6 +928,7 @@ void readInputAndMapToPCE(DWORD *pdwPad1, DWORD *pdwPad2, DWORD *pdwSystem, bool
             }
             else if (pushed & JOY_UP)
             {
+                CdAudioHold hold; // these save the settings
                 // On the LCD (FRENS_LCD) this steps through the views of Screen Mode; it has no
                 // scanlines.
 #if !HSTX || FRENS_LCD
@@ -836,6 +939,7 @@ void readInputAndMapToPCE(DWORD *pdwPad1, DWORD *pdwPad2, DWORD *pdwSystem, bool
             }
             else if (pushed & JOY_DOWN)
             {
+                CdAudioHold hold;
 #if !HSTX || FRENS_LCD
                 scaleMode8_7_ = Frens::screenMode(+1);
 #else
@@ -921,7 +1025,13 @@ void __not_in_flash_func(process)(void)
         audio_pos = 0;
         pce_samples_this_frame = advance_samples_this_frame();
         gfx_set_skip_render(skipRender);
+#if CD_AUDIO_DIAG && HSTX
+        uint32_t runStartUs = time_us_32();
         pce_run();
+        diagRunUs = std::max(diagRunUs, time_us_32() - runStartUs);
+#else
+        pce_run();
+#endif
         pushAudioAndOverlay();
 #if !HSTX && PICO_RP2350
         // Audio-clock pacing for CD games on the framebuffer DVI path, for both
@@ -943,6 +1053,10 @@ void __not_in_flash_func(process)(void)
         // made skipRender alternate every frame regardless of load.
         uint32_t frameWorkUs = time_us_32() - frameWorkStartUs;
         ProcessAfterFrameIsRendered();
+#if HSTX
+        // Everything but the wait, so also sending the sound and reading the controllers
+        frameWorkUs = time_us_32() - frameWorkStartUs - paceWaitUs;
+#endif
         frameWorkStartUs = time_us_32();
 #if PICO_RP2350
         // Frame-skip when the emulator can't hold the frame rate. Originally
@@ -974,10 +1088,17 @@ void __not_in_flash_func(process)(void)
             skipRender = behind && !skipRender;
         }
 #else
-        // HSTX (CD or HuCard / SGX): work-time overrun. CD has no audio-ring
-        // query on core0 either, so both use the same trigger.
-        bool behind = frameWorkUs > PCE_FRAME_SKIP_OVERRUN_US;
-        skipRender = behind && !skipRender;
+        // HSTX (CD or HuCard / SGX): how late the game runs, added up over the
+        // frames. The sound queue has room for 1.5 ms, so a game that needs
+        // slightly too much time per frame leaves out a picture now and then,
+        // not every second one.
+        static int32_t lateUs = 0;
+        lateUs = std::clamp<int32_t>(lateUs + (int32_t)std::min<uint32_t>(frameWorkUs, 50000) - 16667, 0, 5000);
+        skipRender = lateUs > 1500 && !skipRender;
+#if CD_AUDIO_DIAG
+        diagBusyUs = std::max(diagBusyUs, frameWorkUs);
+        diagSkips += skipRender;
+#endif
 #endif
 
         // A/B experiment switch: build with -DPCE_DISABLE_FRAMESKIP=1 to never
@@ -1312,6 +1433,7 @@ int main()
 #else
                 Frens::setVSyncWaitTask(nullptr);
 #endif
+                cd_audio_hold(true); // core1 may still be reading: wait for it
                 char bramPath[50];
                 snprintf(bramPath, sizeof(bramPath), SAVESTATEDIR);
                 f_mkdir(bramPath);
@@ -1330,6 +1452,7 @@ int main()
                          Frens::getCrcOfLoadedRom());
                 cd_bram_save(bramPath);
                 cd_close();
+                cd_audio_hold(false); // no disc any more, so nothing to read
                 free(cd_audio_buffer);
                 cd_audio_buffer = nullptr;
             } else {

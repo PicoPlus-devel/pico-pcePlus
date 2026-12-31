@@ -1,6 +1,6 @@
 # CHANGELOG
 
-**v0.11** adds support for the Adafruit Fruit Jam Touch Deck and the PicoPocket handhelds and a *Button Layout* setting, extends the volume setting to more boards, lets USB controllers recover by themselves when they briefly stop responding, and fixes wide games that could be shown stretched in an 8:7 screen mode.
+**v0.12** adds a graphical menu, with the box art and details of the selected game beside the list, settings that open over the running game, three color themes and a splash screen with a tune.
 
 # General Info
 
@@ -12,6 +12,44 @@ Besides HDMI, LCD screens are supported, starting with the Fruit Jam Touch Deck 
 
 > [!IMPORTANT]
 > An **RP2350** board is required. The original RP2040 (Pico 1) is not supported.
+
+# v0.12
+
+## What's new
+
+The menu is now graphical. The buttons work as before.
+
+![The graphical menu: list of games, game information, settings during a game and splash screen](https://github.com/PicoPlus-devel/pico-pcePlus/raw/main/assets/screenshots/menu.png)
+
+- **Game list.** The box art, genre, year, developer, rating and number of players of the selected game are shown beside the list. This needs the [metadata pack](https://github.com/PicoPlus-devel/pico-pcePlus/releases/latest/download/PCEMetadata.zip) on the SD card; without it, a QR code leads to the download. With *Box art in list* turned off in the settings menu, the list uses the full width of the screen.
+- **More games in the metadata pack.** The pack now has box art and descriptions for 454 CD-ROM² titles, and for more HuCard games. CD games are recognized by their file name, see [Metadata](https://github.com/PicoPlus-devel/pico-pcePlus/blob/main/README.md#metadata). Download the pack again to get them.
+- **Game information.** START shows the box art with the full description, which can now be scrolled.
+- **Settings.** The settings are grouped, with switches and sliders. During a game they open over the game, which remains visible behind them. The save states, the recently played games, the controller test, USB drive mode, messages and the progress screen have the same look.
+- **Themes.** Choose Dark, Light or NES grey with Theme in the settings menu. This replaces the two settings for the text and background color; colors chosen before are no longer used.
+- **Splash screen.** A new splash screen, with a game playing on the television, a short 8-bit tune and a small firework. *Startup tune* in the settings menu turns it off.
+- **Button clicks.** The menu can click when a button is pressed. Turn it on with *Button clicks* in the settings menu.
+- **No SAVE button.** The menu saves changed settings when the settings are closed. *UNDO* takes the changes back, and *DEFAULT* restores the default values.
+- **Reboot and System info.** Two new entries in the settings menu. *System info* shows the version, the board configuration, the available space on the SD card, in flash memory, in SRAM and in PSRAM, and a QR code with the link to GitHub.
+
+See [Graphical menu](https://github.com/PicoPlus-devel/pico-pcePlus/blob/main/README.md#graphical-menu).
+
+## Fixes
+
+- **Xbox One and Xbox 360 controllers.** The menu showed the names of the A and B buttons the wrong way round.
+- **Crashes.** Large sprites at the left edge of the screen could overwrite other data. This made the emulator crash, for example when opening the settings menu during a game.
+- **Sound in CD-ROM² games.** The music no longer pops and crackles, and voices sound smoother.
+- **Save states of CD-ROM² games.** After loading a state, the music continues where the state was saved.
+- **CD-ROM² games.** Saving the settings while CD music was playing could disturb the reading of the disc or damage a file.
+- **Empty file list.** After quitting a CD-ROM² game, the file list was sometimes empty until the board was restarted.
+- **Quit game, Reset game and Save/Load State** in the settings menu no longer react to LEFT and RIGHT, only to the play button.
+- The message for a game that does not fit in flash memory showed wrong numbers.
+- PicoPocket: the speaker no longer pops when sound starts and stops.
+- PicoPocket: the controller test in the settings menu shows the built-in buttons, and SELECT + UP leaves it. Before, it did not react and the board had to be switched off.
+- PicoPocket with a Pico 2: the sound no longer drops out for a moment every few seconds.
+- RP2350 boards: the sound of a WAV file played in the menu no longer has a very short gap every six seconds.
+- The screen saver never showed about one in sixteen of the box art pictures.
+- After games had been removed from the SD card, the game list sometimes showed unreadable characters.
+- When the board was reset while it read the SD card, the card was sometimes not found until the next reset.
 
 # v0.11
 
@@ -27,24 +65,6 @@ Besides HDMI, LCD screens are supported, starting with the Fruit Jam Touch Deck 
 ## Fixes
 
 - On boards with HSTX video, in an 8:7 screen mode, games that use a resolution wider than 256 pixels could be shown stretched after a menu had been opened during the game. They are now always shown 1:1.
-
-# v0.10
-
-## What's new
-
-- **Pico Computer 3.** The emulator now runs on the [Pico Computer 3](https://github.com/UKTailwind/Pico-Computer-3): HDMI, sound through HDMI or the audio jack, USB controllers, PSRAM, and NES or SNES controllers and a Wii Classic controller on the I/O header. The pin assignment may still change. See [Pico Computer 3](https://github.com/PicoPlus-devel/pico-infonesPlus#pico-computer-3) in the pico-infonesPlus readme. Thanks to javavi.
-- **PCB for the Waveshare RP2350-PiZero.** The emulator now runs on a PCB for the Waveshare RP2350-PiZero, designed by szuping: HDMI, sound through HDMI or the audio jack, a USB controller on the PIO-USB port, NES and SNES controller ports, and a socket for an ESP32 module that connects Bluetooth controllers through [BlueRetro](https://github.com/darthcloud/blueretro). The PCB design is not yet available. See [PCB with Waveshare RP2350-PiZero](https://github.com/PicoPlus-devel/pico-infonesPlus#pcb-with-waveshare-rp2350-pizero) in the pico-infonesPlus readme. **Known issue:** on this board, with *Overclock* on, some TVs and monitors lose the picture for a few seconds at a time during CD-ROM² games; others show it without interruption. This is a limitation of the RP2350-PiZero at 384 MHz. At the default 252 MHz, and with HuCard games, this does not occur.
-
-## Changes
-
-- **NES and SNES controllers on the controller ports are now read with the same timing as a real console**, on all boards. Thanks to javavi.
-- Under pico-bootLoader, the settings menu entry that goes back to the bootloader is now called **Return to boot loader**.
-- **Pico Computer 3** (updated 15 November 2026): the NES and SNES controllers on the I/O header moved to other pins. See [Pico Computer 3](https://github.com/PicoPlus-devel/pico-infonesPlus#pico-computer-3) in the pico-infonesPlus readme for the new pins, and download `picopcePlus_PicoComputer3_arm.uf2` again.
-
-## Fixes
-
-- **The picture no longer drops out in DVI mode.** On boards with HSTX video, with *Display Mode* set to DVI, the picture could randomly drop out, most often in CD games.
-- **No more flickering lines in DVI mode.** On boards with HSTX video, with *Display Mode* set to DVI, now and then a single line was shown shifted to the right for one frame.
 
 # previous changes
 
