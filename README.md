@@ -81,15 +81,6 @@ Each disc image (and its associated tracks for CUE/BIN) should be placed in its 
 
 > **Note on SD card speed:** CD playback is sensitive to SD card speed, especially when using CHD images that must be decompressed in real time. v0.2 reduced the impact considerably, but a slow or aging card can still cause occasional stutter or audio glitches; a faster card resolves it.
 
-## Known issues
-
-- **Ginga Fukei Densetsu Sapphire** stutters during gameplay: the picture updates at
-  roughly half rate in busy scenes. Emulation keeps full speed and audio is
-  unaffected. The board needs more time per frame than one frame allows, and the
-  emulated CPU accounts for the difference. Overclocking to 384 MHz improves matters
-  but does not remove it. No other CD game is known to be affected. See
-  [issue #17](https://github.com/PicoPlus-devel/pico-pcePlus/issues/17).
-
 ***
 
 ## Hardware requirements
