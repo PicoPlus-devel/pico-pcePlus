@@ -1,6 +1,6 @@
 # CHANGELOG
 
-**v1.0** adds a graphical menu, with the box art and details of the selected game beside the list, settings that open over the running game, three color themes and a splash screen with a tune.
+**v1.0.1** fixes the stutter in Ginga Fukei Densetsu Sapphire, and voices and music that did not stop in CD-ROM² games.
 
 # General Info
 
@@ -12,6 +12,14 @@ Besides HDMI, LCD screens are supported, starting with the Fruit Jam Touch Deck 
 
 > [!IMPORTANT]
 > An **RP2350** board is required. The original RP2040 (Pico 1) is not supported.
+
+# v1.0.1
+
+## Fixes
+
+- **Ginga Fukei Densetsu Sapphire no longer stutters.** The game stood still for up to a second each time a new voice started, also with *Overclock* on. It now runs smoothly, and on the Fruit Jam *Overclock* is no longer needed for it.
+- **Voices in CD-ROM² games.** A voice that a game stops is now silent at once. Before, it played on to its end, and some games waited for that.
+- **Music in CD-ROM² games.** The music now stops when a game loads from the disc, as on a real console. Before, it played on and could stutter, for example on the loading screen of Ginga Fukei Densetsu Sapphire.
 
 # v1.0
 
@@ -50,21 +58,6 @@ See [Graphical menu](https://github.com/PicoPlus-devel/pico-pcePlus/blob/main/RE
 - The screen saver never showed about one in sixteen of the box art pictures.
 - After games had been removed from the SD card, the game list sometimes showed unreadable characters.
 - When the board was reset while it read the SD card, the card was sometimes not found until the next reset.
-
-# v0.11
-
-## What's new
-
-- **Adafruit Fruit Jam Touch Deck.** The emulator now runs on an Adafruit Fruit Jam with the [Fruit Jam Touch Deck 2.8"](https://www.adafruit.com/product/6562) display instead of a monitor. Screen Mode offers three views: the original size, 8:7 and full width. SuperGrafx and CD-ROM² games are supported. Sound comes from the speaker or the headphone jack of the Fruit Jam. See [Fruit Jam Touch Deck](https://github.com/PicoPlus-devel/pico-pcePlus#fruit-jam-touch-deck).
-- **PicoPocket and PicoPocket Royale.** The emulator now runs on these handhelds (Raspberry Pi Pico 2 versions), using their own display, buttons and speaker. If the colors look wrong, switch on Invert Colors in the settings menu. See [PicoPocket and PicoPocket Royale](https://github.com/PicoPlus-devel/pico-pcePlus/blob/main/README.md#picopocket-and-picopocket-royale).
-- **USB controllers.** A USB controller that briefly stopped responding stayed unresponsive until it was plugged in again. It now recovers by itself.
-- **Button layout.** The new *Button Layout* setting, as in pico-infonesPlus, chooses the buttons for II and I on controllers with four face buttons. NES, the default, uses the bottom and the right button, as before. SNES uses Y and B. A SNES controller on the GPIO port now follows the setting as well; with NES it uses B and A, like a USB controller.
-- **Volume.** *Fruit Jam Volume Control* in the settings menu is now called *Volume* and also sets the level of the PicoPocket handhelds, the Feather RP2350 with the TLV320DAC3100 and the audio jack of the Olimex RP2040-PICO-PC. A short tune plays while it is selected, so you can hear the level. START + LEFT/RIGHT changes it during a game, as on the Fruit Jam.
-- Includes the changes of v0.10_bl (see [HISTORY.md](https://github.com/PicoPlus-devel/pico-pcePlus/blob/main/HISTORY.md)), which so far were only in pico-bootLoader's SD-card archive.
-
-## Fixes
-
-- On boards with HSTX video, in an 8:7 screen mode, games that use a resolution wider than 256 pixels could be shown stretched after a menu had been opened during the game. They are now always shown 1:1.
 
 # previous changes
 

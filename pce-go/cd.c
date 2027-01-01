@@ -1010,6 +1010,10 @@ static void cdc_process_command(void)
 			cdc_set_error(0x03, 0x11, 0x05);
 			break;
 		}
+		// A drive reads data or plays music, not both: a read ends the music
+		// (Mesen2 and ares do the same). It used to play on while a game
+		// loaded, and as loading takes more than a frame's time, it stuttered.
+		CD.audio_status = 1; // Inactive
 		CD.read_lba       = lba + 1;
 		CD.read_remaining = count - 1;
 		CD.data_index  = 0;
@@ -1829,6 +1833,13 @@ cd_write(uint16_t addr, uint8_t val)
 			adpcm_set_end_reached(false);
 			adpcm_set_half_reached(CD.adpcm_length < 0x8000);
 		}
+		// Bit 5 cleared: the voice stops at once. Games stop a voice with the
+		// BIOS call AD_STOP and then wait for AD_STAT to report it: when it
+		// played on to its end, Ginga Fukei Densetsu Sapphire stood still for
+		// up to 0.9 s with every new voice. cd_adpcm_generate_samples() fades
+		// out what is left of the output level.
+		if (!(val & 0x20))
+			CD.adpcm_playing = 0;
 		// Bit 5 rising: start ADPCM playback. Snapshot the read pointer
 		// and length into the decoder and reset its state.
 		if ((val & 0x20) && !(prev & 0x20)) {

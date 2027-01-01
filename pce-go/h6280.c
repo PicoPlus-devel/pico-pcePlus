@@ -49,6 +49,33 @@ h6280_irq(int type)
 
 
 /**
+ * BEQ, with a short cut for the loop LDA $zz / BEQ *-2, in which a game waits for
+ * an interrupt to change $zz (more than half of all instructions in Ginga Fukei
+ * Densetsu Sapphire). Interrupts are only taken between two calls of h6280_run(),
+ * so until then nothing changes: pass all complete rounds (4 + 4 cycles) that fit
+ * in this call at once. The result is the same as running them one by one.
+ * $zz itself has to be checked as well: an interrupt between LDA and BEQ can have
+ * changed it, and the Z flag is still the old one then.
+ **/
+static inline __attribute__((__always_inline__)) void
+beq_or_wait(int max_cycles)
+{
+	if (imm_operand(CPU.PC + 1) == 0xFC && (CPU.P & FL_Z)) {
+		UWORD lda = CPU.PC - 2;
+		if (imm_operand(lda) == 0xA5 && zp_operand((UWORD)(lda + 1)) == 0) {
+			int rounds = (max_cycles - 1 - Cycles) >> 3;
+			if (rounds > 0) {
+				Cycles += rounds * 8;
+				CPU.A = 0;
+				chk_flnz_8bit(0);
+			}
+		}
+	}
+	beq();
+}
+
+
+/**
  * CPU emulation
  **/
 void __not_in_flash_func(h6280_run)(int max_cycles)
@@ -307,7 +334,7 @@ void __not_in_flash_func(h6280_run)(int max_cycles)
 			OPCODE(0xED, sbc_abs());			// SBC $hhll
 			OPCODE(0xEE, inc_abs());			// INC $hhll
 			OPCODE(0xEF, bbs(6));				// BBS6 $ZZ,$rr
-			OPCODE(0xF0, beq());				// BEQ $rr
+			OPCODE(0xF0, beq_or_wait(max_cycles));	// BEQ $rr
 
 			OPCODE(0xF1, sbc_zpindy());			// SBC (IND),Y
 			OPCODE(0xF2, sbc_zpind());			// SBC (IND)
