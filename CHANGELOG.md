@@ -17,7 +17,7 @@ Besides HDMI, LCD screens are supported, starting with the Fruit Jam Touch Deck 
 
 ## Fixes
 
-- **Ginga Fukei Densetsu Sapphire no longer stutters.** The game stood still for up to a second each time a new voice started, also with *Overclock* on. It now runs smoothly, and on the Fruit Jam *Overclock* is no longer needed for it.
+- **Ginga Fukei Densetsu Sapphire no longer stutters.** The game stood still for up to a second each time a new voice started, also with *Overclock* on. It now runs smoothly.
 - **Voices in CD-ROM² games.** A voice that a game stops is now silent at once. Before, it played on to its end, and some games waited for that.
 - **Music in CD-ROM² games.** The music now stops when a game loads from the disc, as on a real console. Before, it played on and could stutter, for example on the loading screen of Ginga Fukei Densetsu Sapphire.
 
